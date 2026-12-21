@@ -1,0 +1,6 @@
+packages:
+  - apps/web
+  - contracts
+  - packages/*
+strictPeerDependencies: true
+engineStrict: true

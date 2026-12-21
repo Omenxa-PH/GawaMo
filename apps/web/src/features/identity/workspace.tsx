@@ -1,0 +1,110 @@
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { Shell } from "../../components/layout/shell";
+import { Button, Feedback, Field } from "../../components/ui/controls";
+import { get, Problem, write, type Role, type Schema } from "../../lib/api";
+import { fields, Panel, SignOut, useAction, useLoad, value } from "./common";
+import { Account, Addresses } from "./account";
+import { Application, Profile, ProviderHome } from "./provider";
+import { AdminHome, ProviderQueue, Reviews } from "./admin";
+
+type Destination = Parameters<typeof Shell>[0]["links"][number];
+
+export function linksFor(roles: Role[]) {
+  const links: Destination[] = [];
+  if (roles.includes("CUSTOMER")) {
+    links.push({ label: "Account", href: "/account", icon: "user" },
+      { label: "Addresses", href: "/account/addresses", icon: "pin" });
+    if (roles.includes("PROVIDER")) links.push({ label: "Provider", href: "/provider", icon: "list" });
+    else links.push({ label: "Apply", href: "/provider/apply", icon: "list" });
+  }
+  if (roles.includes("ADMIN_VERIFIER")) links.push({ label: "Verification", href: "/admin/verifications", icon: "check" });
+  if (roles.includes("ADMIN_OPS")) links.push({ label: "Providers", href: "/admin/providers", icon: "user" });
+  return links;
+}
+
+function Mfa() {
+  const action = useAction();
+  return <Panel>
+    <h1>Verify your sign-in</h1>
+    <p>Open your authenticator app and enter the current code.</p>
+    <form method="post" className="stack" onSubmit={event => {
+      const code = value(fields(event), "code");
+      void action.run(async () => {
+        const challenge = await write("post", "/auth/admin-mfa/challenge", undefined);
+        await write("post", "/auth/admin-mfa/verify", { ...challenge, code });
+        location.reload();
+      });
+    }}>
+      <Field id="code" label="Six-digit code" name="code" inputMode="numeric" pattern="[0-9]{6}"
+        autoComplete="one-time-code" maxLength={6} required />
+      {action.error instanceof Problem && action.error.status === 403 ?
+        <Feedback tone="danger">We couldn’t verify this code. Wait for a new one and try again.</Feedback> : action.feedback}
+      <Button type="submit" busy={action.busy}>Verify sign-in</Button>
+    </form>
+    <SignOut />
+  </Panel>;
+}
+
+function content(path: string, actor: Schema["Actor"], id?: string): ReactNode {
+  switch (path) {
+    case "/account": return <Account actor={actor} />;
+    case "/account/addresses": return <Addresses />;
+    case "/provider": return <ProviderHome />;
+    case "/provider/profile": return <Profile />;
+    case "/provider/apply": return actor.roles.includes("PROVIDER") ? <Application /> : <Profile create />;
+    case "/admin": return <AdminHome actor={actor} />;
+    default: return path.startsWith("/admin/verifications") ? <Reviews id={id} /> : <ProviderQueue id={id} />;
+  }
+}
+
+export function Workspace({ id }: { id?: string }) {
+  const path = usePathname();
+  const staff = path.startsWith("/admin");
+  const provider = path.startsWith("/provider");
+  const session = useLoad(async signal => {
+    const actor = await get("/me", { signal });
+    if (!actor.emailVerified) return { actor, unverified: true };
+    const role: Role = path.startsWith("/admin/verifications") ? "ADMIN_VERIFIER" :
+      path.startsWith("/admin/providers") ? "ADMIN_OPS" :
+      staff ? actor.roles.includes("ADMIN_VERIFIER") ? "ADMIN_VERIFIER" : "ADMIN_OPS" :
+      provider && path !== "/provider/apply" ? "PROVIDER" : "CUSTOMER";
+    if (!actor.roles.includes(role)) return { actor, denied: true };
+    if (staff) {
+      try {
+        const queue = role === "ADMIN_VERIFIER" ? "/admin/verifications" : "/admin/providers";
+        await get(queue, { signal, query: { limit: "1" } });
+      } catch (error) {
+        if (error instanceof Problem && error.status === 403) return { actor, mfa: true };
+        throw error;
+      }
+    }
+    return { actor };
+  }, path);
+
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+
+  if (!session.data) return <Panel>{session.fallback}</Panel>;
+  const { actor, denied, unverified, mfa } = session.data;
+  if (unverified) return <Panel><h1>Check your inbox</h1><a href="/verify-email">Verify your email</a><SignOut /></Panel>;
+  if (denied) return <Panel><h1>Access unavailable</h1><p>This page isn’t available to your account.</p>
+    <a href={actor.roles.includes("CUSTOMER") ? "/account" : "/"}>Go back</a><SignOut /></Panel>;
+  if (mfa) return <Mfa />;
+  const links = linksFor(actor.roles);
+  if (provider && actor.roles.includes("PROVIDER")) links.push(
+    { label: "Profile", href: "/provider/profile", icon: "user" },
+    { label: "Application", href: "/provider/apply", icon: "check" });
+  if (staff) links.unshift({ label: "Overview", href: "/admin", icon: "list" });
+  return <Shell workspace={staff ? "Administration" : provider ? "Provider" : undefined} active={path} links={links}>
+    <div className="workspace stack">
+      {content(path, actor, id)}
+      <SignOut />
+    </div>
+  </Shell>;
+}

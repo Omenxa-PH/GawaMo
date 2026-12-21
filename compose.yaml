@@ -1,0 +1,23 @@
+name: gawamo
+services:
+  db:
+    image: gawamo-postgis@sha256:6ba2ca89eb62ddc1fe6da2133d3f9e4d11d9387cda56c1684f308881d8710e26
+    pull_policy: never
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: gawamo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run pnpm env:init}
+      APP_MIGRATION_PASSWORD: ${APP_MIGRATION_PASSWORD:?missing migration password}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?missing runtime password}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - db-alpine-data:/var/lib/postgresql
+      - ./infra/compose/20-roles.sql:/docker-entrypoint-initdb.d/20-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d gawamo"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  db-alpine-data:

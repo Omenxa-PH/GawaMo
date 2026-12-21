@@ -1,0 +1,27 @@
+name: gawamo-identity
+services:
+  objects:
+    image: gawamo-objects@sha256:aa2c2d9a632621353cc7334a5249f4117de61e2827e6858f1e78ade62585fea6
+    platform: linux/amd64
+    pull_policy: never
+    environment:
+      RUSTFS_ACCESS_KEY: ${APP_OBJECT_USER:?use identity.sh}
+      RUSTFS_SECRET_KEY: ${APP_OBJECT_PASSWORD:?use identity.sh}
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_VOLUMES: /data
+      RUSTFS_REGION: ap-southeast-1
+      RUSTFS_CHECK_UPDATE: "false"
+    ports:
+      - "127.0.0.1:59000:9000"
+    volumes:
+      - rustfs-data:/data
+  scanner:
+    image: gawamo-scanner@sha256:fdc4efa33e27d2c3d9b22c6306f02f40e8308a254f6ecdcdbaacf24460d7faa2
+    platform: linux/amd64
+    pull_policy: never
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "true"
+    ports:
+      - "127.0.0.1:53310:3310"
+volumes:
+  rustfs-data:

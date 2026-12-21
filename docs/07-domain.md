@@ -1,0 +1,68 @@
+# Domain rules, transitions and permissions
+
+Canonical state vocabulary. States not listed require approved ADR and updates to schema/API/tests. Actor is authenticated server-side account; provider means owner of profile and currently approved for new jobs. All commands use expectedVersion where mutable aggregate has version. Authorized resource access precedes validation details.
+
+## Roles and resource authorization
+| Actor | Scope |
+|---|---|
+| public | active categories/areas + published offerings of APPROVED providers; public provider data and visible reviews |
+| CUSTOMER | own addresses, requests, bookings, quotes for own requests, own conversations, notifications; verified email/active account |
+| PROVIDER | own profile/application/offering/calendar/quotes; eligible OPEN requests in published category/area; assigned bookings/conversations; no other provider's quotes or private customer address until confirmed |
+| ADMIN_VERIFIER | provisioned admin + MFA; review submitted applications and required private evidence; audit evidence access |
+| ADMIN_OPS | provisioned + MFA; category/area and provider suspension/reinstatement; no unrestricted private documents |
+| ADMIN_SUPPORT | provisioned + MFA; dispute/review moderation and scoped booking support; evidence on case only |
+| ADMIN_AUDITOR | provisioned + MFA; redacted audit reads |
+Account role and object ownership both checked. No public admin signup. Disabled accounts and revoked sessions denied; suspension blocks new jobs/publishing/quotes, existing confirmed jobs visible for safe completion/support only. Public provider disappears immediately on suspension. Existing quotes by suspended provider cannot be accepted. Admin cannot bypass state transitions or invent manual PSP success.
+Same account cannot book/quote its own provider service. User can hold both customer/provider capabilities. Public reviews anonymized display name as approved product policy; never email or address.
+
+## P03 identity and verification
+
+Registration creates an UNVERIFIED customer. Only a valid one-time email link activates it. A password reset revokes all sessions. Each staff action requires a current active account, the matching admin scope, an available enrolled factor and a session elevated by TOTP. Pending staff sessions can verify MFA or log out. A privacy request starts OPEN, including DEACTIVATION. Processing and preservation checks are due in P09.
+
+Local applicants attest to synthetic adult solo status. A draft can be empty or contain one clean, owner-held VERIFICATION asset of type SYNTHETIC_ID with an expiry date. Submit, approval and reinstatement require one document valid through today in Manila. A verifier must decide the submitted document and give a reason for either outcome. Only an accepted document permits approval. The verifier can reject expired evidence, cannot decide their own application and loses evidence access when the review closes. Operations require a reason to suspend or reinstate and have no verifier rights. Real credential rules, publishing and new work remain closed.
+
+## Provider application
+DRAFT → SUBMITTED (provider, documents clean, required types supplied; profile PENDING).
+SUBMITTED → APPROVED or REJECTED (verifier, reason, document review, credential rule check; update provider status atomically).
+REJECTED → new DRAFT application (old immutable decision retained; profile DRAFT until submit).
+APPROVED → SUSPENDED → APPROVED (ops with reason; reinstatement requires valid credential review; approval expired blocks new work).
+Offering DRAFT/UNPUBLISHED → PUBLISHED (approved profile, active category/area, required price/duration/credential, approved asset); PUBLISHED → UNPUBLISHED (owner or administrative suspension visibility). Edits affect only new work; immutable snapshots.
+
+## Scheduling (single worker)
+- Weekly ISO day-of-week local Asia/Manila time; exceptions replace whole local date. MVP intervals same day, no overnight; validate sorted nonoverlapping. Slot start grid 30 minutes from 00:00 local; duration from offering positive multiple of 15 min, entire interval fits one allowed interval. Quote start on same grid, end > start and same date; duration multiple of 15 min. Future only; time displayed local, UTC instants on wire. At initial direct booking request or quote submission, the default lead is 2 hours and the default horizon is 30 days. Both are configurable. Confirmation revalidates slot, provider and expiry; it may occur closer than lead time but never at/after start. Slot query does not expose reservation details.
+- Direct availability query computes eligible starts and active confirmed reservations. Read is advisory. Pending requests do not reserve; explicitly show "Request sent, not confirmed". At acceptance lock provider calendar and enforce active exclusion constraint; if conflict, 409 SLOT_UNAVAILABLE, pending remains until decline/expiry; customer can cancel and request a new slot.
+- Schedule edits cannot invalidate existing active reservations. Provider can remove future unbooked slots. No auto rebooking; cancellation/rebooking uses new booking.
+- Quote acceptance also locks request and provider calendar; one accepted quote, one booking. Expiry at min(now + configured TTL, start_at or window_end as relevant); worker expires, but every command checks clock independently. No expired accept even if worker lagged.
+
+## Direct booking state machine
+| From | To | Actor / guard | Side effects |
+|---|---|---|---|
+| none | PENDING | verified customer, fixed public offering, eligible area/address, start allowed | snapshot, expires_at=min(now+pending TTL,start), default TTL 24h; history, notification |
+| PENDING | CONFIRMED | assigned provider active, not expired, slot available | reserve interval, cash due record via idempotent booking-confirmed event; immediate booking history, notify |
+| PENDING | DECLINED | assigned provider, reason | history/notify |
+| PENDING | CANCELLED | customer, reason | history/notify |
+| PENDING | EXPIRED | worker or command guard rejects expired | history/notify |
+| CONFIRMED | IN_PROGRESS | assigned provider, scheduled service start (at or after start_at), no hold | history/notify |
+| CONFIRMED | CANCELLED | customer or provider, before IN_PROGRESS, reason; no hold | release reservation, cash due becomes void (event delivery; guard from booking status), history/notify |
+| IN_PROGRESS | COMPLETION_REQUESTED | provider, completion note, no hold | history/notify |
+| COMPLETION_REQUESTED | COMPLETED | customer, no hold | release reservation, history/notify, enables cash acknowledgement and review |
+Terminal: DECLINED, EXPIRED, CANCELLED, COMPLETED. No general status PATCH. In-progress cancellation becomes a dispute; admin cannot arbitrarily mark complete. Dispute sets hold_flag on booking through booking API; while hold prevents start/completion/cancel and cash acknowledgement, participants can still message and support can review. Resolution clears hold; no forced state/payment change.
+
+## Custom job / quotations
+- Create request OPEN with private address snapshot, category+area, description, window; end > start, future, same service region. Eligible approved provider has published QUOTE offering for category and matching area. Providers see coarse area and description only; user warned not to include address/contact in free text.
+- Provider submits amount (positive PHP centavos), service scope, start/end inside window, offering ref, and expiry server computed min(now+quote TTL,start,window_end), default TTL 24h. Validate current availability. One SUBMITTED quote per provider/request; withdraw and resubmit allowed. QUOTE status SUBMITTED→WITHDRAWN (provider), EXPIRED (worker/clock), or ACCEPTED (customer).
+- Customer sees all own quotes. Accept only unexpired SUBMITTED quote for own OPEN request with current provider approval; validate price snapshot and slot. Single transaction sets chosen ACCEPTED, others active REJECTED, request BOOKED, creates CONFIRMED booking from request/quote snapshots and reservation, history/outbox. Losing race returns 409 REQUEST_ALREADY_BOOKED or SLOT_UNAVAILABLE; no partial acceptance.
+- Customer closes OPEN request (CLOSED); worker expires (EXPIRED) at expires_at=min(now at creation + request TTL, window_end), default TTL 72h. Close/expire terminally rejects/expires active quotes. No update accepted request. Provider cannot see other quotes, or closed private details except own historical quote summary/conversation.
+- For direct booking, conversation per booking; for quote channel per request/provider pair only after provider has submitted a quote (customer can ask questions thereafter). After acceptance booking conversation is distinct, link UI to previous quote thread without copying messages. Historical closed conversation read-only except active booking support/dispute thread; participants only.
+
+## Cash status and completion
+See docs/10-payments.md for payment state table. On CONFIRMED create CASH_DUE via durable consumer; if lagged, cash command must idempotently ensure record from valid booking snapshot. Provider report only on COMPLETION_REQUESTED or COMPLETED; customer confirms cash only after COMPLETED and CASH_REPORTED; must match amount. Any disagreement creates dispute/hold and CASH_DISPUTED; never mark platform collected funds. Cash is separate from job lifecycle. Cancelling a CONFIRMED booking with no report voids due; impossible to collect/report before completion requested. Dispute resolution records outcome and clears hold; if cash dispute, CASH_DISPUTED remains until support-reviewed status correction workflow approved, no arbitrary paid flag. MVP can close with cash unresolved, visibly flagged for manual follow-up.
+
+## Trust & safety
+Review customer only, own COMPLETED booking, no active hold, one review, rating 1–5, comment optional max 1000 chars. Review moderation only hide/restore (reason); not edit user text. Aggregate visible count/average, no rating label for zero.
+Dispute either participant with CONFIRMED/IN_PROGRESS/COMPLETION_REQUESTED/COMPLETED booking or cash disagreement; one active per booking. OPEN→IN_REVIEW→RESOLVED (support, reason, audit, clear hold). Report safety issues through support; urgent physical danger use appropriate emergency services. No automatic assignment of fault/refunds. Support sees only necessary information and traces audited.
+
+## Event contract (internal durable outbox)
+
+P03 adds `VERIFY_EMAIL` and `RESET_PASSWORD` with only `tokenId`. ProviderApplicationSubmitted and ProviderDecisionRecorded carry only `applicationId` and await P06 consumption. In P03 schema version 1 is implicit, event time comes from created_at and the optional actor stays in the audit record. The generic outbox references the same ID as its payload. Local delivery uses that immutable token ID to deduplicate and discards invalidated or expired messages.
+Envelope {eventId, eventType, schemaVersion:1, occurredAt, aggregateId, actorId?, payload} ; minimal IDs and status only, no address/raw message/identity docs; consumers fetch authorized required data. Event names: ProviderApplicationSubmitted, ProviderDecisionRecorded, BookingRequested, BookingConfirmed, BookingDeclined, BookingCancelled, BookingExpired, BookingStarted, BookingCompletionRequested, BookingCompleted, JobRequestOpened, QuoteSubmitted, QuoteAccepted, QuoteWithdrawn, JobRequestClosed, MessageSent, CashReported, CashConfirmed, DisputeOpened, DisputeResolved, ReviewModerated. Consumer idempotency by event + channel/recipient. BookingConfirmed and BookingCancelled drive idempotent cash record ensure/void; when out-of-order, read authoritative booking status before changing state. Keep history even if notification fails.

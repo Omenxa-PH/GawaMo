@@ -1,0 +1,11 @@
+{
+  "name": "@gawamo/api-client",
+  "private": true,
+  "version": "0.1.0",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    }
+  }
+}

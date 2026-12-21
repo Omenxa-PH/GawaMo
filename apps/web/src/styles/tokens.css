@@ -1,0 +1,54 @@
+@font-face {
+  font-family: Manrope;
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/manrope.woff2") format("woff2");
+}
+
+:root {
+  --brand: #10594c;
+  --brand-hover: #0c483e;
+  --brand-soft: #e3f0e9;
+  --ink: #182a25;
+  --muted: #52645d;
+  --canvas: #f7f7f3;
+  --surface: #fff;
+  --border: #dce3dd;
+  --accent: #e8b95a;
+  --danger: #a52c30;
+  --warning: #8a5215;
+  --success: #16634b;
+  --focus: #087b69;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --gutter: var(--s4);
+  --control: 6px;
+  --card: 12px;
+  --feature: 16px;
+  --measure: 1200px;
+  --caption: .75rem;
+  --small: .875rem;
+  --body: 1rem;
+  --title: 1.125rem;
+  --section: 1.5rem;
+  --page: 1.75rem;
+  --feedback: 150ms;
+}
+
+@media (min-width: 768px) {
+  :root { --gutter: var(--s5); --page: 2rem; }
+}
+@media (min-width: 1024px) {
+  :root { --gutter: var(--s6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --feedback: 0s; }
+}

@@ -1,0 +1,79 @@
+name: Foundation
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      REDOCLY_TELEMETRY: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install Corretto 21, actionlint and Trivy
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o jdk.tgz https://corretto.aws/downloads/resources/21.0.13.1.2/amazon-corretto-21.0.13.1.2-linux-x64.tar.gz
+          echo '2aaa2a9a43143b20ff0b28c8d0da27407b97dc40b160d9a2f60a26965815e948  jdk.tgz' | sha256sum -c -
+          mkdir jdk
+          tar -xf jdk.tgz --strip-components=1 -C jdk
+          echo "JAVA_HOME=$PWD/jdk" >> "$GITHUB_ENV"
+          echo "$PWD/jdk/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 -o lint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  lint.tgz' | sha256sum -c -
+          tar -xf lint.tgz actionlint
+          curl -fsSL --retry 3 -o trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz' | sha256sum -c -
+          mkdir scanner
+          tar -xf trivy.tgz -C scanner trivy
+          echo "$PWD/scanner" >> "$GITHUB_PATH"
+      - name: Check workflow and install workspace
+        run: |
+          "$RUNNER_TEMP/actionlint" .github/workflows/foundation.yml
+          npm install --global pnpm@12.30.1
+          pnpm install --frozen-lockfile
+      - name: Verify contract and client
+        run: pnpm contract:check
+      - uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # v5.8.0
+        with:
+          version: "version=29.2.1"
+          set-host: true
+          daemon-config: '{"features":{"containerd-snapshotter":true}}'
+      - name: Build and check pinned database image
+        run: pnpm db:build
+      - name: Build and scan isolated upload services
+        run: |
+          pnpm identity:build
+          pnpm scan:identity
+      - name: Test API, migrations and boundaries
+        run: pnpm api:verify
+      - name: Verify web
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      - name: Smoke test packaged services
+        run: |
+          pnpm env:init
+          pnpm smoke
+      - name: Scan workspace
+        run: pnpm scan
+      - name: Scan pinned database image
+        run: pnpm scan:image
+      - name: Stop local database
+        if: always()
+        run: |
+          if [ -f .env ]; then docker compose stop db; fi

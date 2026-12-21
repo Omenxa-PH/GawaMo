@@ -1,0 +1,33 @@
+{
+  "name": "gawamo",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": "26.15.1"
+  },
+  "scripts": {
+    "api:test": "apps/api/mvnw -f apps/api/pom.xml -ntp test",
+    "api:verify": "apps/api/mvnw -f apps/api/pom.xml -ntp clean verify",
+    "api:start": "infra/scripts/api.sh",
+    "web:dev": "pnpm --filter @gawamo/web dev",
+    "web:start": "pnpm --filter @gawamo/web start",
+    "lint": "pnpm --filter @gawamo/web lint",
+    "typecheck": "pnpm --filter @gawamo/web typecheck",
+    "test": "pnpm --filter @gawamo/web test",
+    "build": "pnpm --filter @gawamo/web build",
+    "contract:lint": "pnpm --filter @gawamo/contracts lint",
+    "contract:generate": "pnpm --filter @gawamo/contracts generate",
+    "contract:check": "pnpm --filter @gawamo/contracts check",
+    "env:init": "infra/scripts/init-env.sh",
+    "identity:build": "infra/scripts/build-identity.sh",
+    "identity:up": "infra/scripts/identity.sh up",
+    "identity:stop": "infra/scripts/identity.sh stop",
+    "scan:identity": "infra/scripts/scan-identity.sh",
+    "db:build": "infra/scripts/build-db.sh",
+    "db:up": "docker compose up -d --wait --wait-timeout 120 db",
+    "db:stop": "docker compose stop db",
+    "smoke": "infra/scripts/smoke.sh",
+    "scan": "pnpm audit --audit-level high && trivy fs --disable-telemetry --scanners vuln,secret --skip-dirs node_modules --skip-dirs .next --skip-dirs target --skip-files .env --no-progress --severity HIGH,CRITICAL --exit-code 1 .",
+    "scan:image": "trivy image --disable-telemetry --scanners vuln --image-src docker --platform linux/amd64 --severity HIGH,CRITICAL --exit-code 1 --no-progress \"$(docker compose config --images db)\""
+  }
+}

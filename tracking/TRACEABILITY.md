@@ -1,0 +1,85 @@
+# Requirement → tests traceability
+
+All IDs originate in docs/01-product.md and docs/11-testing.md. Initial state NOT_IMPLEMENTED for every row. As implemented, replace status with IN_PROGRESS / VERIFIED / BLOCKED and add actual test/code/artifact paths and commit. VERIFIED requires execution evidence. Separate P11/P12 deferred. Do not delete requirement IDs.
+
+| Requirement | Phase(s) | Tests | State | Evidence |
+|---|---|---|---|---|
+| R01 | P04 | T01,T16 | NOT_IMPLEMENTED | — |
+| R02 | P03 | T02,T16 | VERIFIED | [P03 accounts and session checks](#p03-identity-evidence) |
+| R03 | P03 | T03,T16,T17 | VERIFIED | [P03 local verification only](#p03-identity-evidence) |
+| R04 | P04,P05 | T01,T04,T16,T25 | NOT_IMPLEMENTED | — |
+| R05 | P05 | T05,T06,T08,T16,T25 | NOT_IMPLEMENTED | — |
+| R06 | P05 | T06,T07,T08,T16 | NOT_IMPLEMENTED | — |
+| R07 | P05,P08 | T05,T06,T08,T09,T12,T16 | NOT_IMPLEMENTED | — |
+| R08 | P06 | T10,T11,T16 | NOT_IMPLEMENTED | — |
+| R09 | P07,P08 | T12,T13,T16,T26 | NOT_IMPLEMENTED | — |
+| R10 | P08 | T12,T14,T16,T26 | NOT_IMPLEMENTED | — |
+| R11 | P08 | T13,T15,T16 | NOT_IMPLEMENTED | — |
+| R12 | P03,P09 | T02,T03,T16,T17 | IN_PROGRESS | [P03 capture and private evidence, P09 outstanding](#p03-identity-evidence) |
+| R13 | P02 + all UI phases,P09 | T18,T19 | IN_PROGRESS | [P02 partial T18 and T19](#p02-design-evidence) · [P03 browser checks](#p03-identity-evidence) |
+| R14 | P01,P06,P09,P10 | T11,T20,T21,T22 | IN_PROGRESS | [P01 partial T20](#p01-foundation-evidence) · local scan passed |
+| R15 | P11 | T23 | DEFERRED | — |
+| R16 | P12 | T24 | DEFERRED | — |
+
+For each actual test record exact file and test case name, result, command, commit/date and CI artifact path. Partial test coverage does not make requirement VERIFIED. R14 is not fully verified until restore and deployment evidence. Historical results remain meaningful only for tested revision; regression run on final release required.
+
+## P03 identity evidence
+
+Local verification on 2026-12-21 at `482cbf7ef19ea3601bd63ceea6b04a4a54f0f685`. See the [command log and limitations](STATUS.md#p03-identity-handoff) and [local walkthrough](../docs/P03-identity.md). No remote CI run. The local gate covers synthetic data only.
+
+| Case | Executed evidence | Result |
+|---|---|---|
+| T02, T16 · R02 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) · `upgradeSessionCsrfTokensThrottleAndRevocation`, `accountOwnershipVersionAndIdempotency` | PASS. Sole approved area and no seeded providers, V1 upgrade and repeat migration, origin and CSRF failures, limited unverified account, rotated cookies, hashed expiring tokens, resend, reset, logout, disable and re-enable, generic email response, throttling, strict write fields, address isolation and stale versions. |
+| T02 · R02 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) · `mailRetriesPrivatelyThenClearsDeliveryCopy` | PASS. Production refuses fake delivery. A broken mailbox retains an encrypted delivery copy for retry. Success clears it and leaves a usable one-time link. No plaintext token in generic events. |
+| T03, T16 · R03 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) · `cleanPrivateEvidenceDecisionsAndSuspension`, `runtimeCannotGrantStaffOrMutateAuditAndDecisions` | PASS. Draft edit and uniqueness, expiry, wrong provider, pending state, submission replay, MFA challenge and code replay, scoped queues, reject and reapply, approve, suspend, reinstate, missing factor after elevation, immutable decisions and restricted DB role. |
+| T17 · R03, R12 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) · `cleanPrivateEvidenceDecisionsAndSuspension`, `missingScannerNeverPromotesContent`, `accountOwnershipVersionAndIdempotency` | PASS for P03. Invalid content, active PDF, wrong purpose or MIME, oversize, EICAR, outage, private read denial, reference protection, two audited evidence reads, scoped privacy receipts and duplicate suppression. Staff processing, retention, hold and erasure exercises await P09. |
+| T02, T03, T16, T17 | [IdentityContract](../apps/api/src/test/java/com/omnexa/gawamo/IdentityContract.java) via `pnpm api:verify`, [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java) · `validatesFreshMigrationAndRepeatRun` | PASS for exercised HTTP operations. Compare accepted JSON inputs, result and problem shapes, media types, required fields, enums and extra fields against OpenAPI. Fresh migration, repeat and V1 upgrade all passed. |
+| T02, T03, T16, partial T18/T19 · R02, R03, R12, R13 | [Identity browser journey](../apps/web/tests/identity.mjs), [staff steps](../docs/P03-identity.md#supervised-staff-check) and [design regression](../apps/web/tests/design.mjs) | PASS for the local journeys. Generic login error, email links, account, privacy, address, [application](p03/application.png), submission, [denied queue](p03/forbidden.png), reset, private shell checks, [verifier](p03/verification-review.png) and [operations](p03/suspended-review.png). Six customer and two staff axe checks, no violations. |
+
+The API and browser flows use synthetic evidence and private local services. Review does not enable trade. P04/P05 must prove eligibility again when publishing and acceptance first exist. [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
+
+## P02 design evidence
+
+2026-12-20 · `866edf229bc94616a0927717d4738f77038c75f9` · R13 IN_PROGRESS. See the [local results](STATUS.md#p02-design-handoff) and [gallery](p02/index.html). No hosted run. The isolated sample data is outside Next's app and public assets.
+
+| Scenario | Executed checks |
+|---|---|
+| T18 partial | `pnpm --filter @gawamo/web test:design` · [capture, checkLayout and interactions](../apps/web/tests/design.mjs) PASS. Chromium 161.0.8219.4, reduced motion, axe-core 4.14.1. 75 full-page captures inspected, no axe violations, no horizontal overflow at five widths and 720px reflow. Actual Chrome 200% zoom checked separately. Keyboard skip, FAQ, drawer containment and Escape return, date focus, radio arrows and menu navigation passed. Measured white on evergreen 8.22 to 1, muted on canvas 5.85 to 1 and focus on soft green 4.42 to 1. Manual screen-reader smoke and device coverage remain open. |
+| T19 partial | Same runner PASS for production isolation, restoring a search via Back, slot conflict preserving notes and clearing selection, queue filtering and retry. [Customer states](../apps/web/tests/preview/customer.tsx) show loading, empty, offline, session and error examples. No service worker added. Real latency, offline recovery, duplicate prevention, private caching and persisted workflows remain for integration. |
+| T18/T19 components | `pnpm test` · [ui.test.tsx](../apps/web/tests/ui.test.tsx) PASS 4. “field descriptions include both hint and error”, “pending controls prevent clicks and feedback has a live region”, “formats integer centavos and Manila time independently of the host”, “empty slots give a recovery instruction without a false choice”. |
+| Public regression | `pnpm test` · [home.test.tsx](../apps/web/tests/home.test.tsx) PASS 2. “the web baseline identifies GawaMo without booking actions” now restricts anchors to two local fragments. “the generated public client has no internal health operations” remains unchanged. `pnpm smoke` · [packaged web check](../infra/scripts/smoke.mjs) PASS. |
+
+## P00 planning review · 2026-12-20
+
+All 16 requirements were reviewed against the [pilot scope and gate decisions](P00-REVIEW.md). **T01–T26 are scenarios only.** Application tests executed: zero. See [P00 evidence](STATUS.md#p00-handoff).
+
+| Requirements | Planning evidence | First unresolved decision |
+|---|---|---|
+| R01–R04 | [Pilot and roles](P00-REVIEW.md#what-the-pilot-would-validate) | Confirm eligible tasks, credentials, evidence controls and suspension behavior. Review TOTP enrollment and recovery before P03. |
+| R05–R07 | [Architecture](P00-REVIEW.md#architecture-assessment) | Confirm slot grid, duration increments, late cancellation and quote cap. Prove locking and exclusion on PostgreSQL in P05. |
+| R08–R11 | [Phase boundaries](P00-REVIEW.md#roadmap-and-source-conflicts) | Define pre-booking safety, mismatch handling and dispute holds. P08 must prove the complete cash and completion flow. |
+| Privacy (R12) | [Policy decisions](P00-REVIEW.md#decisions-that-can-wait-until-the-affected-work) | Define deactivation and operator handling. Prohibit real data until privacy and retention approval. |
+| R13–R14 | [Operating gates](P00-REVIEW.md#operating-and-launch-gates) · [stack evidence](../docs/13-references.md) | P01 foundation checks, P02 visual review, P09 regression and P10 staging evidence remain outstanding. |
+| R15–R16 | [Deferred scope](P00-REVIEW.md#roadmap-and-source-conflicts) | Separate P11 provider/business approval and P12 native scope approval. Neither gates the cash pilot. |
+
+### Approved mapping reconciliation
+
+The owner approved the union of both mapping lists. The [acceptance catalogue](../docs/11-testing.md#acceptance-catalogue) and this table now agree on 52 requirement/test pairs. P06 owns R14's T11 reliability evidence. P09's T21 results are candidate evidence, with T21 repeated on authorized staging and T22 proven in P10. The reconciliation changes planning coverage only.
+
+## R14 release verification · 2026-12-20
+
+The [release recheck](../docs/13-references.md#latest-stable-release-recheck--2026-12-20) and [checkout evidence](STATUS.md#latest-stable-stack-review--2026-12-20) support P00 planning. At P00, R14 was NOT_IMPLEMENTED and T20 was NOT RUN.
+
+## P01 foundation evidence
+
+2026-12-20 · `e17a43d20df6884470a42b64009ed22d2658bb5a` · R14 IN_PROGRESS. The [handoff](STATUS.md#p01-foundation-handoff) records exit codes and the image fix at `16b5a09`. The tests below passed again on the hardened image. All execution was local. CI artifacts are pending a hosted run.
+
+| Command and file | Cases and result |
+|---|---|
+| `pnpm api:verify` · [StartupChecksTest](../apps/api/src/test/java/com/omnexa/gawamo/StartupChecksTest.java) | PASS 11. `acceptsLocalAndSecureDeploymentOrigins`, `failsClosedBeforeConnecting` (8 inputs), `rejectsReusedPasswordsWithoutPrintingThem`, `usesUtcClock`. |
+| `pnpm api:verify` · [ModuleBoundariesTest](../apps/api/src/test/java/com/omnexa/gawamo/ModuleBoundariesTest.java) | PASS 1. `productionModulesUseOnlyAllowedPublicApis` imports production bytecode, checks cycles, module direction and API packages. The baseline has shared technical code and the composition root. Business modules enter the test as they are implemented. |
+| `pnpm api:verify` · [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java) | PASS 6. `validatesFreshMigrationAndRepeatRun`, `migrationRoleCanBuildTheRequiredGistIndex`, `runtimeCannotInstallExtensionsOrModifyHistory`, `probesArePrivateAndReportOnlyStatus`, `missingResourceHasCorrelatedSafeProblem`, `databaseOutageAffectsReadinessOnly`. |
+| `pnpm test` · [home.test.tsx](../apps/web/tests/home.test.tsx) | PASS 2. “the web baseline identifies GawaMo without booking actions” and “the generated public client has no internal health operations”. The TypeScript check also verifies the generated import. |
+| `pnpm contract:check` · [extension.test.mjs](../contracts/extension.test.mjs) | PASS 1. “the contract can add an operation without publishing a test route”. Redocly lint and client drift checks passed. |
+| `pnpm smoke` · [smoke.mjs](../infra/scripts/smoke.mjs) | PASS on fresh and initialized Compose databases. Checks the web listener, isolated management probes, typed 404, matching request ID, Flyway history and extension ownership. |
+| `pnpm scan`, `pnpm scan:image` · [workflow](../.github/workflows/foundation.yml) | Workspace and image PASS. The original 145 high and 2 critical findings prompted the [image rebuild](../infra/scripts/build-db.sh). Trivy detected zero high or critical findings on the new digest. A mismatched digest failed verification as expected. T20 remains partial pending an upgrade from a prior release. T11, T21 and T22 remain scheduled for their respective phases. |
