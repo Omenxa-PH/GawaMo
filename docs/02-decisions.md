@@ -21,6 +21,7 @@ The owner approved the P00 baseline on 2026-12-20. The [approval record](../trac
 | ADR-015 | DEFERRED | Native OIDC/PKCE and online PSP | P12/P11 require separate provider capabilities, security decisions and approvals |
 | ADR-016 | APPROVED | Use Spring Boot 4.2.1 managed JUnit Jupiter 6.1.3 for the backend suite | Aligns the test stack with the Boot BOM and retains the [test layers and thresholds](11-testing.md#tools-and-test-layers). |
 | ADR-017 | APPROVED | [Local identity, verification and privacy scope](#p03-identity-decisions) | Exercise R02, R03 and R12 without real documents, trade credentials or external delivery. |
+| ADR-018 | APPROVED | [Local synthetic catalog, price cap, draft deletion and photo consent](#p04-catalog-decisions) | Exercise R01 and the catalog portion of R04 with the same synthetic-only approval scope. |
 
 ## P01 implementation record
 
@@ -38,6 +39,15 @@ The implementation uses the module-schema option in [the data model](06-data.md)
 - Capture `DEACTIVATION` separately from deletion. Staff review precedes disablement. Revoke sessions on disable and preserve open jobs, holds and required records. Staff workflow belongs to P09.
 
 [Local guide and risks](P03-identity.md) · [Data](06-data.md) · [Domain](07-domain.md) · [API](08-api.md) · [Evidence](../tracking/STATUS.md#p03-identity-handoff)
+
+## P04 catalog decisions
+
+**ADR-018 · R01, R04 · owner decision recorded 2026-12-21.** The owner selected “Approve the proposed P04 contract.” This decision authorizes implementation. Phase acceptance remains separate.
+
+- The sole seeded area remains Cabuyao citywide. The category catalog starts empty. MFA-elevated Operations staff can activate synthetic test categories in local and test environments with a loopback web origin. A category with a credential rule cannot have public offerings until credential eligibility is implemented. Real publication requires owner approval of categories and their credential rules.
+- A fixed offering has a maximum price of 10,000,000 PHP centavos. A quote-mode offering has no fixed price. The eventual quote amount ceiling belongs to P05.
+- Providers may delete their own never-published drafts using an expected version. An offering that has been published can be unpublished and retained. Category deactivation preserves references.
+- An owner explicitly consents to publication of each image. The server may serve the scanned, resized, metadata-stripped copy through an eligible public profile or offering. Private originals and verification evidence remain private. Owners may withdraw consent.
 
 ## Decisions reserved for later gates
 - Service area expansion and publishable categories. Define real provider eligibility and credential checks per category before enabling trade.

@@ -4,10 +4,10 @@ All IDs originate in docs/01-product.md and docs/11-testing.md. Initial state NO
 
 | Requirement | Phase(s) | Tests | State | Evidence |
 |---|---|---|---|---|
-| R01 | P04 | T01,T16 | NOT_IMPLEMENTED | — |
+| R01 | P04 | T01,T16 | VERIFIED | [P04 local catalog checks](#p04-catalog-evidence) |
 | R02 | P03 | T02,T16 | VERIFIED | [P03 accounts and session checks](#p03-identity-evidence) |
 | R03 | P03 | T03,T16,T17 | VERIFIED | [P03 local verification only](#p03-identity-evidence) |
-| R04 | P04,P05 | T01,T04,T16,T25 | NOT_IMPLEMENTED | — |
+| R04 | P04,P05 | T01,T04,T16,T25 | IN_PROGRESS | [P04 catalog verified locally, P05 scheduling outstanding](#p04-catalog-evidence) |
 | R05 | P05 | T05,T06,T08,T16,T25 | NOT_IMPLEMENTED | — |
 | R06 | P05 | T06,T07,T08,T16 | NOT_IMPLEMENTED | — |
 | R07 | P05,P08 | T05,T06,T08,T09,T12,T16 | NOT_IMPLEMENTED | — |
@@ -16,12 +16,24 @@ All IDs originate in docs/01-product.md and docs/11-testing.md. Initial state NO
 | R10 | P08 | T12,T14,T16,T26 | NOT_IMPLEMENTED | — |
 | R11 | P08 | T13,T15,T16 | NOT_IMPLEMENTED | — |
 | R12 | P03,P09 | T02,T03,T16,T17 | IN_PROGRESS | [P03 capture and private evidence, P09 outstanding](#p03-identity-evidence) |
-| R13 | P02 + all UI phases,P09 | T18,T19 | IN_PROGRESS | [P02 partial T18 and T19](#p02-design-evidence) · [P03 browser checks](#p03-identity-evidence) |
+| R13 | P02 + all UI phases,P09 | T18,T19 | IN_PROGRESS | [P02 partial T18 and T19](#p02-design-evidence) · [P03 browser checks](#p03-identity-evidence) · [P04 catalog captures](#p04-catalog-evidence) |
 | R14 | P01,P06,P09,P10 | T11,T20,T21,T22 | IN_PROGRESS | [P01 partial T20](#p01-foundation-evidence) · local scan passed |
 | R15 | P11 | T23 | DEFERRED | — |
 | R16 | P12 | T24 | DEFERRED | — |
 
 For each actual test record exact file and test case name, result, command, commit/date and CI artifact path. Partial test coverage does not make requirement VERIFIED. R14 is not fully verified until restore and deployment evidence. Historical results remain meaningful only for tested revision; regression run on final release required.
+
+## P04 catalog evidence
+
+Local verification on 2026-12-21 at `a808be079a153d778e63cffba2cf908ba3c7bf0e`. See the [handoff and exact commands](STATUS.md#p04-catalog-handoff). Hosted CI is pending.
+
+| Case | Executed evidence | Result |
+|---|---|---|
+| T01 · R01, R04 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) · `catalogPublicationSearchAndRevocation` via `pnpm api:verify` | PASS. Empty catalog, active area/category, provider/text/mode filters, stable page traversal with equal timestamps, cursor validation, direct-ID and image visibility after changes. |
+| T04 · R04 | Same integration scenario | PASS for P04. Rejects invalid fixed centavos, invalid durations, quote fixed amounts and pending providers. Covers draft deletion, publish, unpublish and immediate suspension. Booking snapshot and scheduling belong to P05. |
+| T16 · R01, R04 | Same integration scenario with [wire contract checks](../apps/api/src/test/java/com/omnexa/gawamo/IdentityContract.java) | PASS. Checks role, MFA, ownership, stale versions, unexpected fields, inactive categories/areas and disabled accounts. An unconsented or hidden image returns 404. The consented copy is resized and omits the synthetic metadata marker. Original bytes remain available to their owner. |
+| T18/T19 partial · R13 | Packaged catalog browser check and [baseline preview](../apps/web/tests/design.mjs) | PASS for exercised views and interactions. Five widths across seven catalog screens, empty state and filter/history checks. [Public captures](p04/public-mobile-tablet.jpg), [provider and Operations captures](p04/management-mobile-tablet.jpg). |
+| T20 partial · R14 | [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java) · `validatesFreshMigrationAndRepeatRun`, [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) · `upgradeSessionCsrfTokensThrottleAndRevocation`, [smoke](../infra/scripts/smoke.mjs), [query evidence](p04/query-results.txt) | PASS locally. Fresh, upgrade and repeat migration, packaged smoke and index selection. Hosted CI and staging release verification remain open. |
 
 ## P03 identity evidence
 

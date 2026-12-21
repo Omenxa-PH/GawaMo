@@ -2,11 +2,11 @@
 
 **Current phase:** P04 (catalog)
 
-**Gate:** NOT_STARTED
+**Gate:** BLOCKED
 
 **Owner approval:** P00, [P01](#p01-owner-approval) and [P02](#p02-owner-approval) approved on 2026-12-20. [P03](#p03-owner-approval) approved on 2026-12-21.
 
-The next phase is [P04 catalog](../prompts/P04-catalog.md). The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
+The [P04 implementation and local gates](#p04-catalog-handoff) are recorded below. Hosted CI and phase approval are pending. The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
 
 ## Phase log
 | Phase | State | Commit / evidence | Owner approval |
@@ -15,7 +15,7 @@ The next phase is [P04 catalog](../prompts/P04-catalog.md). The [P03 launch bloc
 | P01 | APPROVED | `0af685df2d5c398f4b9ad8040a9cf9435f7a5dc6` · [approval and checks](#p01-owner-approval) | Owner · 2026-12-20 |
 | P02 | APPROVED | `866edf229bc94616a0927717d4738f77038c75f9` · [approval and checks](#p02-owner-approval) | Owner · 2026-12-20 |
 | P03 | APPROVED | `482cbf7ef19ea3601bd63ceea6b04a4a54f0f685` · [approval and checks](#p03-owner-approval) | Owner · 2026-12-21 |
-| P04 | NOT_STARTED | — | — |
+| P04 | BLOCKED | `a808be079a153d778e63cffba2cf908ba3c7bf0e` · [local checks and hosted CI blocker](#p04-catalog-handoff) | — |
 | P05 | NOT_STARTED | — | — |
 | P06 | NOT_STARTED | — | — |
 | P07 | NOT_STARTED | — | — |
@@ -35,6 +35,42 @@ The [primary-source log](../docs/13-references.md#p00-verification-log--2026-12-
 | Web | Node 26.15.1 LTS, pnpm 12.30.1, Next.js 16.5.3, React and React DOM 19.3.1, strict TypeScript 6.0.3 | Frozen install, lint, typecheck, tests and production build passed. The isolated generator workspace pins TypeScript 5.9.3 for its ^5.x peer. |
 | Data | PostgreSQL 18.7, PostGIS 3.7.0, `btree_gist` | `gawamo-postgis@sha256:6ba2ca89eb62ddc1fe6da2133d3f9e4d11d9387cda56c1684f308881d8710e26`. Verified under amd64 emulation on arm64. Trivy found zero high or critical issues. |
 | Supporting services | Local mail catcher and private object store deferred until needed | Verify and pin required images in the phase that introduces them. |
+
+## P04 catalog handoff
+
+**2026-12-21 · BLOCKED on hosted CI · R01 locally verified, R04 catalog locally verified.** The implementation is `a808be079a153d778e63cffba2cf908ba3c7bf0e` on `p04-catalog`, based on the P03 approval `95c99dc9b099b0ad0c3d541fca695197bbfedcbd`. Review `git diff --histogram 95c99dc..a808be0` for the 42 implementation files. The owner approved the scope in [ADR-018](../docs/02-decisions.md#p04-catalog-decisions). Phase approval is pending.
+
+- [Flyway V4](../apps/api/src/main/resources/db/migration/V4__catalog.sql), [catalog API](../apps/api/src/main/java/com/omnexa/gawamo/CatalogRoutes.java) and the [provider catalog interface](../apps/api/src/main/java/com/omnexa/gawamo/providers/api/ProviderCatalog.java) implement category administration, active service areas, fixed and quote offering management, publication and discovery. Read-time checks protect lists, detail and derivatives. Cabuyao remains the sole seeded area. Categories and offerings start empty.
+- The operations asset service creates a separately scanned JPEG copy from pixels. Publication requires consent. Each image response rechecks resource visibility. Originals stay private. The local catalog projects zero reviews and a null average.
+- [OpenAPI 0.3.0](../contracts/openapi.yaml) and [generated declarations](../packages/api-client/index.d.ts) add 15 operations. [Public pages](../apps/web/app/services/), [provider workspace](../apps/web/app/%28identity%29/provider/offerings/) and [Operations categories](../apps/web/app/%28identity%29/admin/categories/) use the actual API. [Traceability](TRACEABILITY.md#p04-catalog-evidence) records the delivered requirements.
+
+### P04 checks
+
+Local log directory `P04=/private/tmp/gawamo-p04-check`. Used Corretto 21.0.13.1.2, Node 26.15.1, pnpm 12.30.1, Trivy 0.77.0 and Docker Desktop 29.2.1 on arm64 with the pinned amd64 images. Logs below live under that private directory unless a checked-in path is linked. Each pass lists the actual command exit code.
+
+| Command | Result and proof |
+|---|---|
+| `git status --short --branch`, `git diff --exit-code`, `git diff --cached --exit-code`, `git merge-base --is-ancestor 482cbf7 HEAD`, `git switch -c p04-catalog` | PASS 0 each. Confirmed the nested checkout, clean P03 approval and unchanged implementation since the approved revision. |
+| `pnpm install --frozen-lockfile`, `pnpm env:init`, `docker compose config --quiet`, `(. infra/scripts/identity-env.sh && docker compose -f infra/compose/identity.yaml config --quiet)` | PASS 0 each. Lockfile and existing settings preserved. `install.log`. |
+| `pnpm db:build`, `pnpm identity:build`, `pnpm db:up`, `pnpm identity:up` | PASS 0 each. All three image digests verified. Started isolated local test projects. `db-build.log`, `identity-build.log`, `final-db-up.log`, `final-identity-up.log`. |
+| `pnpm contract:lint`, `pnpm contract:generate`, `pnpm contract:check` | PASS 0 each. Lint, generation, drift check and one contract tooling test. `contract-lint.log`, `contract-generate-final.log`, `contract-check-final.log`. |
+| `pnpm api:test`, `pnpm api:verify` | PASS 0 each. 12 unit and architecture tests and 13 integration tests with zero failures or skips. Fresh V1–V4, staged V1 → V3 → V4, repeat migration, T01/T04/T16 and genuine local scan/private object flows. `api-test-final.log`, `api-verify-final.log`, `apps/api/target/{surefire,failsafe}-reports/`. |
+| `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` | PASS 0 each. Six Vitest tests and 20 dynamic Next routes. `lint-final.log`, `typecheck-final.log`, `web-test-final.log`, `build-final.log`. |
+| `sh "$P04/browser.sh"` | PASS 0. Separate synthetic verifier, Operations, provider and visitor sessions on the packaged build. Exercised real MFA enrollment, category activation/deactivation, profile and offering forms, image consent, public filters, browser Back and 404s after deactivation. 35 captures across seven routes and five widths with no axe or horizontal overflow findings. [Public mobile/tablet](p04/public-mobile-tablet.jpg), [public desktop](p04/public-desktop.jpg), [management mobile/tablet](p04/management-mobile-tablet.jpg), [management desktop](p04/management-desktop.jpg), [empty search](p04/empty-search.png). `catalog-browser-final.log`. |
+| `docker compose exec -T db psql -X -P pager=off -v ON_ERROR_STOP=1 -U postgres -d gawamo < tracking/p04/query-plans.sql` | PASS 0. Runtime-role `EXPLAIN ANALYZE` with 30,000 synthetic offerings. The filtered keyset page used `offerings_public_price_page`. Text search used `offerings_public_search`. All scale fixtures rolled back. [SQL](p04/query-plans.sql), [results](p04/query-results.txt), `query-plans-final.log`. |
+| `SMOKE_WEB_PORT=3173 pnpm smoke`, `IDENTITY_OUTPUT="$P04/identity-captures-final" pnpm --filter @gawamo/web test:identity` | PASS 0 each. Packaged home and catalog API, isolated probes, V4, correlated missing route and P03 browser regression. `smoke-final.log`, `identity-browser-final.log`. |
+| `DESIGN_OUTPUT="$P04/design-gallery" DESIGN_PREVIEW_PORT=4173 pnpm --filter @gawamo/web test:design` | PASS 0. 75 baseline and design-fixture captures at five widths, 18 isolation probes and keyboard interaction. `design-final.log`. |
+| `APP_ENV=staging APP_PUBLIC_BASE_URL=https://catalog.example.test APP_SESSION_COOKIE_SECURE=true infra/scripts/api.sh` with loopback `node --input-type=module -` HTTP assertions | PASS 0 for the local test harness. Confirmed empty categories and offerings and 404 for a previously eligible synthetic listing and derivative. `staging-api.log`. |
+| `actionlint .github/workflows/foundation.yml`, `pnpm scan`, `pnpm scan:image`, `pnpm scan:identity` | PASS 0 each. Workflow lint, dependency and secret checks, pinned image scanning. `actionlint.log`, `scan-final.log`, `scan-db.log`, `scan-identity.log`. |
+| `pnpm identity:stop`, `pnpm db:stop`, project-scoped `docker ps` | PASS 0 each. Both P04 Compose projects stopped. Isolated volumes retained. `initial-identity-stop.log`, `initial-db-stop.log`, `final-identity-stop.log`, `final-db-stop.log`. |
+| `git diff --cached --check`, `git diff --check 95c99dc..HEAD` | PASS 0 each. Reviewed the implementation and gate artifacts. |
+| Hosted GitHub Actions run at the P04 revision | NOT RUN. The revision remains local. Hosted CI requires authorization to publish a review ref. |
+
+### Resolved failures and outstanding work
+
+The first API verification exited 1 on an unsupported Jackson setting. Explicit mode validation fixed startup. The next run exited 1 when the new integration scenario exhausted the shared loopback throttle budget. Resetting independent test fixture budgets preserved the production limiter and the throttle assertions. Initial typecheck, lint and preview tests each exited 1 while adapting to the newly available public routes. The final runs passed. The first packaged catalog harness exited 1 when MFA enrollment and login reused a TOTP time step. Waiting for the next step passed. The first query plan command exited 0 but the planner scanned and sorted a large result for the combined keyset filters. The correlated query applied the index before returning the page. The successful plan is linked above.
+
+Hosted CI remains the P04 exit-gate blocker. Real trade publication requires owner-approved categories and credential eligibility. P05 owns provider scheduling and booking snapshot coverage from T04. Resume [P04 catalog](../prompts/P04-catalog.md) for hosted CI and owner review. [P05 booking](../prompts/P05-booking.md) follows explicit P04 phase approval.
 
 ## P03 owner approval
 

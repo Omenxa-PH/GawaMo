@@ -81,7 +81,9 @@ class FoundationIT {
     @Test
     void validatesFreshMigrationAndRepeatRun() {
         flyway.validate();
-        assertThat(flyway.info().applied()).anyMatch(migration -> "1".equals(migration.getVersion().getVersion()));
+        assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
+                .containsExactly("1","2","3","4");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM catalog.categories",Integer.class)).isZero();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("show server_version_num", Integer.class)).isEqualTo(180007);
         assertThat(jdbc.queryForObject("select postgis_lib_version()", String.class)).isEqualTo("3.7.0");

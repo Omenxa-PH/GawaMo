@@ -1,6 +1,6 @@
 # GawaMo
 
-GawaMo is a mobile-first home-services marketplace for Cabuyao, Laguna. The public page shows pilot availability. The [P03 local guide](docs/P03-identity.md) covers accounts, private applications and staff review with synthetic data. Publishing and bookings remain closed. See the [gate and test results](tracking/STATUS.md#p03-identity-handoff) and [design gallery](docs/P02-design-review.md).
+GawaMo is a mobile-first home-services marketplace for Cabuyao, Laguna. The public catalog starts empty. Local Operations staff can activate synthetic categories and eligible test providers can publish synthetic offers. Real publication and bookings remain closed. See the [local identity guide](docs/P03-identity.md), [catalog decisions](docs/02-decisions.md#p04-catalog-decisions) and [gate results](tracking/STATUS.md#p04-catalog-handoff).
 
 ## First run
 
@@ -43,6 +43,10 @@ Start the database with `pnpm db:up` and the private upload services with `pnpm 
 | Private database readiness | http://127.0.0.1:8081/actuator/health/readiness |
 | PostgreSQL | `127.0.0.1:55432/gawamo` |
 
+### Try the local catalog
+
+Use the [staff enrollment and review walkthrough](docs/P03-identity.md#supervised-staff-check) with separate synthetic staff identities. In Categories, Operations can create and activate a synthetic category for the local test. Use a category without a credential rule to test publication. Use the approved provider’s Offerings page to create fixed or quote drafts, publish, edit or unpublish. To exercise public images, attach a synthetic JPEG or PNG and consent to serving the sanitized copy. Use a separate browser session to open Services and filter by the active area, category and price mode.
+
 ## Design preview
 
 After the frozen install, run `pnpm --filter @gawamo/web preview:design` to inspect the [local samples](http://127.0.0.1:4172/). Stop it before the browser checks. To regenerate the [gallery](tracking/p02/index.html) run the following from the repository root with ports 3172 and 4172 free.
@@ -80,7 +84,7 @@ Set `DESIGN_PREVIEW_PORT` if 4172 is in use. Set `DESIGN_OUTPUT` to an absolute 
 
 Test reports are under `apps/api/target/surefire-reports` and `apps/api/target/failsafe-reports`. [CI](.github/workflows/foundation.yml) runs the foundation checks on pull requests and pushes to main.
 
-For each new public operation, update the specification, regenerate the client and check both changes together. P03 defines 37 operations under `/api/v1`. The service management port stays private. The web workspace uses TypeScript 6.0.3. Only the generator workspace uses 5.9.3 to satisfy its peer dependency.
+For each new public operation, update the specification, regenerate the client and check both changes together. P04 defines 52 operations under `/api/v1`. The service management port stays private. The web workspace uses TypeScript 6.0.3. Only the generator workspace uses 5.9.3 to satisfy its peer dependency.
 
 ## Repository map
 

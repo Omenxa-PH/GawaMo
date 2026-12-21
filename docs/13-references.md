@@ -101,3 +101,10 @@ Verified against the packaged JAR and [pinned local services](../infra/compose/i
 | ClamAV 1.5.5 Alpine | [Image metadata](https://hub.docker.com/v2/repositories/clamav/clamav/tags/1.5.5), [image instructions](https://raw.githubusercontent.com/Cisco-Talos/clamav-docker/main/clamav/README-alpine.md) and [clamd protocol](https://raw.githubusercontent.com/Cisco-Talos/clamav-documentation/main/src/manual/Usage/ClamdProtocol.md) | Isolated local tests use bundled definitions. Send NUL-terminated zINSTREAM, network-order lengths and a zero-length terminator. Only a complete, exact clean response releases data. |
 | Alpine amd64 packages | [v3.24 main](https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/) and [v3.25 main](https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/) | Pin busybox, busybox-binsh and ssl_client to 1.37.0-r35 for objects and 1.38.0-r13 for scanner. Verify final local image digests and rerun vulnerability checks. |
 | Next.js 16.5.3 | [Rewrite configuration](https://nextjs.org/docs/app/api-reference/config/next-config-js/rewrites) | Route only /api/v1 to the configured API. Packaged browser checks verify same-origin cookies and no-store headers. |
+
+
+## P04 catalog reference check · 2026-12-21
+
+- PostgreSQL 18.7 text search indexes require an explicit text configuration for the indexed expression. P04 uses a generated vector and `simple` for both the index source and the text query. [PostgreSQL 18 text search tables and indexes](https://www.postgresql.org/docs/18/textsearch-tables.html).
+- PostgreSQL 18.7 B-tree indexes can satisfy ordered limited results, subject to the planner and data distribution. P04 uses a creation time and UUID keyset and a separate GIN path for text matching. [PostgreSQL 18 indexes and ORDER BY](https://www.postgresql.org/docs/18/indexes-ordering.html).
+- Java 21 Image I/O writes a new JPEG from decoded pixels. P04 resizes into a new RGB image and passes no metadata from the source. [Java SE 21 ImageWriter](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/imageio/ImageWriter.html).

@@ -1,6 +1,7 @@
 @import "../src/styles/tokens.css";
 @import "../src/styles/ui.css";
 @import "../src/styles/layout.css";
+@import "../src/styles/catalog.css";
 
 * { box-sizing: border-box; }
 body {

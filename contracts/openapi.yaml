@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: GawaMo API
-  version: 0.2.0
+  version: 0.3.0
   description: >-
     Same-origin API. Bootstrap CSRF before each mutation. Private responses are never cached. Rate limits
     include Retry-After.
@@ -887,6 +887,360 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProviderAction'
+  /categories:
+    get:
+      operationId: listCategories
+      summary: List active categories (public)
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCategoryPage'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+  /offerings:
+    get:
+      operationId: searchOfferings
+      summary: Search eligible published offerings (public)
+      description: >-
+        Matches normalized title and description terms. Results use descending creation time and UUID order. The
+        local synthetic catalog is disabled in deployed environments.
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicOfferingPage'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - name: areaId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: providerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: priceMode
+          in: query
+          schema:
+            $ref: '#/components/schemas/PriceMode'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+  /offerings/{id}:
+    get:
+      operationId: getOffering
+      summary: Read a published offering (public)
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicOffering'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+  /offerings/{id}/image:
+    get:
+      operationId: getOfferingImage
+      summary: Read a consented published offering image derivative (public)
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+  /providers/{id}:
+    get:
+      operationId: getPublicProvider
+      summary: Read an eligible provider and their first 20 offerings (public)
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProvider'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+  /providers/{id}/image:
+    get:
+      operationId: getProviderImage
+      summary: Read a consented eligible provider photo derivative (public)
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+  /providers/me/offerings:
+    get:
+      operationId: listOwnOfferings
+      summary: List owned offerings (provider)
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerOfferingPage'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+    post:
+      operationId: createOffering
+      summary: Create an offering draft (eligible provider)
+      security:
+        - session: []
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerOffering'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOffering'
+  /providers/me/offerings/{id}:
+    patch:
+      operationId: editOffering
+      summary: Update an owned offering (eligible provider)
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerOffering'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditOffering'
+    delete:
+      operationId: deleteOfferingDraft
+      summary: Delete an owned, never-published draft (provider)
+      security:
+        - session: []
+      responses:
+        '204':
+          description: Deleted
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Version'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+  /providers/me/offerings/{id}/publish:
+    post:
+      operationId: publishOffering
+      summary: Publish an owned offering (eligible provider)
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerOffering'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferingVersion'
+  /providers/me/offerings/{id}/unpublish:
+    post:
+      operationId: unpublishOffering
+      summary: Unpublish an owned offering (provider)
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerOffering'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferingVersion'
+  /admin/categories:
+    get:
+      operationId: listAdminCategories
+      summary: List all categories (MFA operations)
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCategoryPage'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+    post:
+      operationId: createCategory
+      summary: Create a category (MFA operations)
+      security:
+        - session: []
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCategory'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCategory'
+  /admin/categories/{id}:
+    patch:
+      operationId: editCategory
+      summary: Update a category (MFA operations)
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCategory'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditCategory'
 components:
   securitySchemes:
     session:
@@ -1350,6 +1704,7 @@ components:
           enum:
             - VERIFICATION
             - PROFILE
+            - OFFERING
     Asset:
       type: object
       additionalProperties: false
@@ -1378,6 +1733,574 @@ components:
           type: integer
           minimum: 1
           maximum: 10485760
+    CatalogCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - label
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    CatalogCategoryPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogCategory'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    AdminCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - label
+        - description
+        - credentialRule
+        - active
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 2000
+        credentialRule:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 500
+        active:
+          type: boolean
+        version:
+          type: integer
+          minimum: 0
+    AdminCategoryPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminCategory'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    NewCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - label
+        - active
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 2000
+        credentialRule:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 500
+        active:
+          type: boolean
+    EditCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+        - active
+        - expectedVersion
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 2000
+        credentialRule:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 500
+        active:
+          type: boolean
+        expectedVersion:
+          type: integer
+          minimum: 0
+    CatalogProviderSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - publicName
+        - verified
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        profileImageUrl:
+          type: string
+          minLength: 1
+          maxLength: 500
+        verified:
+          type: boolean
+    CatalogProvider:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - publicName
+        - verified
+        - slug
+        - bio
+        - areaIds
+        - reviewCount
+        - averageRating
+        - offerings
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        profileImageUrl:
+          type: string
+          minLength: 1
+          maxLength: 500
+        verified:
+          type: boolean
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 100
+        bio:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        areaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+        reviewCount:
+          type: integer
+          minimum: 0
+        averageRating:
+          type:
+            - number
+            - 'null'
+          minimum: 1
+          maximum: 5
+        offerings:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOffering'
+          maxItems: 20
+    PriceMode:
+      type: string
+      enum:
+        - FIXED
+        - QUOTE
+    PublicOffering:
+      type: object
+      additionalProperties: false
+      if:
+        properties:
+          priceMode:
+            const: FIXED
+      then:
+        required:
+          - fixedPriceCentavos
+          - durationMinutes
+        properties:
+          fixedPriceCentavos:
+            type: integer
+          durationMinutes:
+            type: integer
+      else:
+        properties:
+          fixedPriceCentavos:
+            type: 'null'
+      required:
+        - id
+        - provider
+        - categoryId
+        - title
+        - description
+        - priceMode
+        - fixedPriceCentavos
+        - durationMinutes
+        - areaIds
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider:
+          $ref: '#/components/schemas/CatalogProviderSummary'
+        categoryId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        priceMode:
+          $ref: '#/components/schemas/PriceMode'
+        fixedPriceCentavos:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          maximum: 10000000
+        durationMinutes:
+          type:
+            - integer
+            - 'null'
+          minimum: 15
+          maximum: 2147483647
+          multipleOf: 15
+        areaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+        version:
+          type: integer
+          minimum: 0
+        imageUrl:
+          type: string
+          minLength: 1
+          maxLength: 500
+    PublicOfferingPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOffering'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    OwnerOffering:
+      type: object
+      additionalProperties: false
+      if:
+        properties:
+          priceMode:
+            const: FIXED
+      then:
+        required:
+          - fixedPriceCentavos
+          - durationMinutes
+        properties:
+          fixedPriceCentavos:
+            type: integer
+          durationMinutes:
+            type: integer
+      else:
+        properties:
+          fixedPriceCentavos:
+            type: 'null'
+      required:
+        - id
+        - provider
+        - categoryId
+        - title
+        - description
+        - priceMode
+        - fixedPriceCentavos
+        - durationMinutes
+        - areaIds
+        - version
+        - status
+        - imageConsent
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider:
+          $ref: '#/components/schemas/CatalogProviderSummary'
+        categoryId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        priceMode:
+          $ref: '#/components/schemas/PriceMode'
+        fixedPriceCentavos:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          maximum: 10000000
+        durationMinutes:
+          type:
+            - integer
+            - 'null'
+          minimum: 15
+          maximum: 2147483647
+          multipleOf: 15
+        areaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+        version:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum:
+            - DRAFT
+            - PUBLISHED
+            - UNPUBLISHED
+        imageAssetId:
+          type: string
+          format: uuid
+        imageConsent:
+          type: boolean
+    OwnerOfferingPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnerOffering'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    NewOffering:
+      type: object
+      additionalProperties: false
+      if:
+        properties:
+          priceMode:
+            const: FIXED
+      then:
+        required:
+          - fixedPriceCentavos
+          - durationMinutes
+        properties:
+          fixedPriceCentavos:
+            type: integer
+          durationMinutes:
+            type: integer
+      else:
+        properties:
+          fixedPriceCentavos:
+            type: 'null'
+      required:
+        - categoryId
+        - title
+        - description
+        - priceMode
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        priceMode:
+          $ref: '#/components/schemas/PriceMode'
+        fixedPriceCentavos:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          maximum: 10000000
+        durationMinutes:
+          type:
+            - integer
+            - 'null'
+          minimum: 15
+          maximum: 2147483647
+          multipleOf: 15
+        imageAssetId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        imageConsent:
+          type: boolean
+      description: >-
+        FIXED requires an integer price and duration. QUOTE requires a null or absent price. Consent requires a
+        clean offering image with a scanned derivative.
+    EditOffering:
+      type: object
+      additionalProperties: false
+      if:
+        properties:
+          priceMode:
+            const: FIXED
+      then:
+        required:
+          - fixedPriceCentavos
+          - durationMinutes
+        properties:
+          fixedPriceCentavos:
+            type: integer
+          durationMinutes:
+            type: integer
+      else:
+        properties:
+          fixedPriceCentavos:
+            type: 'null'
+      required:
+        - categoryId
+        - title
+        - description
+        - priceMode
+        - expectedVersion
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        priceMode:
+          $ref: '#/components/schemas/PriceMode'
+        fixedPriceCentavos:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          maximum: 10000000
+        durationMinutes:
+          type:
+            - integer
+            - 'null'
+          minimum: 15
+          maximum: 2147483647
+          multipleOf: 15
+        imageAssetId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        imageConsent:
+          type: boolean
+        expectedVersion:
+          type: integer
+          minimum: 0
+      description: Replaces editable fields. Omit imageAssetId and imageConsent to detach the image and withdraw consent.
+    OfferingVersion:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedVersion
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
     OwnerProvider:
       type: object
       additionalProperties: false
@@ -1388,6 +2311,7 @@ components:
         - bio
         - areaIds
         - verified
+        - profileImageConsent
         - reviewCount
         - averageRating
         - status
@@ -1420,6 +2344,8 @@ components:
           type: string
           minLength: 1
           maxLength: 500
+        profileImageConsent:
+          type: boolean
         verified:
           type: boolean
         reviewCount:
@@ -1492,6 +2418,8 @@ components:
         profileAssetId:
           type: string
           format: uuid
+        profileImageConsent:
+          type: boolean
         expectedVersion:
           type: integer
           minimum: 0

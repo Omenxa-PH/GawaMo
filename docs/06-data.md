@@ -21,8 +21,9 @@ This document is the canonical schema design; P01 establishes Flyway, later phas
 | providers.verification_documents | application_id, document_type (P03 SYNTHETIC_ID), asset_id, expires_on, review_status (PENDING/ACCEPTED/REJECTED) | unique(application_id,asset_id); private |
 | providers.service_areas | provider_id, area_id | composite unique; area/provider idx |
 | operations.assets | owner_user_id, storage_key, media_type, byte_size, purpose (VERIFICATION/PROFILE/OFFERING/DISPUTE), scan_status (PENDING/CLEAN/REJECTED), visibility (PRIVATE/PUBLIC_DERIVATIVE), checksum, deleted_at? | unique storage_key; no unscanned asset served; access controls |
-| catalog.categories | slug,label, description?, active, credential_rule?, image_asset_id? | unique slug |
-| catalog.offerings | provider_id,category_id,title,description,price_mode (FIXED/QUOTE),fixed_price_centavos?,duration_minutes?,status (DRAFT/PUBLISHED/UNPUBLISHED),image_asset_id? | fixed >0 and duration >0 when FIXED; QUOTE fixed null, duration optional; public lookup index(category_id,status,provider_id) |
+| operations.image_derivatives | asset_id, jpeg | 1 byte to 2 MiB per encoded copy, source ownership via asset; serve only via authorized catalog routes |
+| catalog.categories | slug,label, description?, active, credential_rule? | unique slug, active-page index |
+| catalog.offerings | provider_id,category_id,title,description,price_mode (FIXED/QUOTE),fixed_price_centavos?,duration_minutes?,status (DRAFT/PUBLISHED/UNPUBLISHED),image_asset_id?,image_consent | fixed 1–10,000,000 centavos with duration; QUOTE fixed null; durations positive multiples of 15; indexed public browse and search |
 | booking.calendars | provider_id | unique(provider_id); aggregate lock/version row for schedule commands and booking confirmation |
 | booking.weekly_availability | provider_id, day_of_week (1–7 ISO), start_local, end_local | start<end; validate no local overlap within day; intervals not overnight; split at midnight |
 | booking.availability_overrides | provider_id, local_date, closed bool, intervals_json (array of local start/end) | unique(provider_id,local_date); replace whole day; closed implies empty intervals |
@@ -55,12 +56,18 @@ The only seed is the [approved citywide area](02-decisions.md#p03-identity-decis
 
 Outbox email payloads must equal `{"tokenId": aggregate_id}` in PostgreSQL. The generic worker has no need to persist raw tokens, email addresses or ciphertext there. Command replay stores a hash and authorized resource reference for 24 hours. Rate limit rows expire independently of rolled-back attempts.
 
+## P04 persistence rules
+
+[V4](../apps/api/src/main/resources/db/migration/V4__catalog.sql) adds catalog records without seeding categories or offers. The public catalog joins provider-owned views of active service areas and eligible profiles. Providers build those views using the identity-owned active-provider account view. These SQL interfaces expose the publishable fields and asset references needed to serve a derivative. They contain no private application or identity payload. Catalog never reads provider or identity tables directly. Removing a referenced image is denied under the asset lock. Derivative bytes are bounded and stored in operations for local/test use. Source files stay in private object storage.
+
+B-tree indexes support category, mode, provider and keyset access. PostgreSQL GIN indexes normalized title and description terms for published offerings. The area filter uses the existing service-area index. Public scans apply eligibility at read time and use the same visibility predicate for listing, detail and offering images. Deactivation, expiration and suspension hide records without destroying them.
+
 ## Data integrity
 - Insert booking/reservation/history/outbox/idempotency in one transaction. Confirmation and quote acceptance take provider-level transaction lock (row lock on calendar aggregate or approved advisory key) plus exclusion constraint. Schedule edits use same lock and refuse removal of booked intervals. No database overlap relying only on pre-query. Unique request+quote ensures one accepted booking; concurrent loser receives 409. Do not reserve DIRECT pending; first confirmed wins.
 - Reservation active for CONFIRMED, IN_PROGRESS, COMPLETION_REQUESTED; release on CANCELLED and COMPLETED. Past jobs cannot be newly booked (start > now), so release past interval OK. Terminal historical row remains.
 - Snapshot price, scope, time, address; never mutate historical booking when offering/profile changes. Snapshot address visible to customer, assigned provider from confirmed through completed (not declined/expired/cancelled), support when necessary; apply approved retention. Store minimal address and guard access; encryption at rest, restricted exports.
 - Currency always PHP; server calculates price centavos. No floats. Use safe JS integer constraints (validate positive bounded totals), server long. Display via Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).
 - Use UUID stable tie-breaker keyset pagination, order created_at,id or approved search sort. No unbounded list. Indexes validated via EXPLAIN in staging.
-- Public ratings derived from visible reviews only. No fabricated seed ratings or default review count.
+- Public ratings derive from visible reviews only. P04 projects zero reviews and a null average while review storage is absent.
 - Use Flyway forward-only, Hibernate ddl-auto=validate, migration checksum unchanged after merge. Test migrate fresh DB and upgrade from previous release. Expand/contract for breaking schema changes. Back up before prod changes, rollback via compatible app or approved restore; no destructive auto-down scripts.
 - Initial approved categories/areas are reference seeds, not providers; dev synthetic profiles/jobs separate profile/seed script, blocked in prod.

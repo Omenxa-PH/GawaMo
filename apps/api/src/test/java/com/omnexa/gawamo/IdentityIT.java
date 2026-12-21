@@ -70,6 +70,9 @@ class IdentityIT {
         var v1=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
                 .defaultSchema("foundation").target("1").load();
         assertThat(v1.migrate().migrationsExecuted).isEqualTo(1);
+        var v3=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+                .defaultSchema("foundation").target("3").load();
+        assertThat(v3.migrate().migrationsExecuted).isEqualTo(2);
         p.add("APP_DB_URL",postgres::getJdbcUrl);
         p.add("APP_DB_USER",() -> "gawamo_runtime");
         p.add("APP_DB_PASSWORD",() -> RUNTIME);
@@ -93,6 +96,14 @@ class IdentityIT {
 
     private JdbcTemplate owner() {
         return new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION));
+    }
+
+    @BeforeEach
+    void startWithFreshPeerBudgets() {
+        // Every scenario shares the loopback peer. Keep peer throttling active within each scenario.
+        for (String scope:List.of("auth-ip","bootstrap","upload-ip","catalog-search")) {
+            db.update("UPDATE identity.rate_limits SET expires_at=now() WHERE bucket=?",Secrets.hash(scope+":127.0.0.1"));
+        }
     }
 
     private class Browser {
@@ -183,7 +194,7 @@ class IdentityIT {
 
     @Test @Order(1)
     void upgradeSessionCsrfTokensThrottleAndRevocation() throws Exception {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("3");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         var b=new Browser();
         b.bootstrap();
@@ -460,6 +471,207 @@ class IdentityIT {
     }
 
     @Test @Order(4)
+    void catalogPublicationSearchAndRevocation() throws Exception {
+        var visitor=new Browser();
+        assertThat(visitor.get("/categories",200).get("items").size()).isZero();
+        assertThat(visitor.get("/offerings",200).get("items").size()).isZero();
+        visitor.get("/admin/categories",401);
+
+        var provider=new Browser().active();
+        var profile=provider.post("/providers/me/profile",
+                Map.of("publicName","Synthetic Catalog Provider","bio","Local catalog test","areaIds",List.of(AREA)),201);
+        String providerId=profile.get("id").asString();
+        String publicProvider="/providers/"+providerId;
+        visitor.get(publicProvider,404);
+        provider.get("/admin/categories",403);
+        var ops=admin("ADMIN_OPS");
+        var verifier=admin("ADMIN_VERIFIER");
+        verifier.get("/admin/categories",403);
+        var category=ops.post("/admin/categories",Map.of("slug","synthetic-cleaning","label","Synthetic Cleaning","active",true),201);
+        String categoryId=category.get("id").asString();
+        String adminCategory="/admin/categories/"+categoryId;
+        ops.post("/admin/categories",Map.of("slug","synthetic-cleaning","label","Duplicate","active",true),409);
+        var ruleCategory=ops.post("/admin/categories",Map.of("slug","synthetic-restricted","label","Synthetic Restricted",
+                "credentialRule","Requires a separate trade check","active",true),201);
+        assertThat(ops.get("/admin/categories?limit=1",200).get("nextCursor").isString()).isTrue();
+
+        String own="/providers/me/offerings";
+        var fixed=new HashMap<String,Object>(Map.of("categoryId",categoryId,"title","Synthetic sweep",
+                "description","A test floor service","priceMode","FIXED","fixedPriceCentavos",125000,"durationMinutes",45));
+        String application=submitCatalogApplication(provider);
+        provider.post(own,fixed,403);
+        visitor.get(publicProvider,404);
+        var doc=verifier.get("/admin/verifications/"+application,200).get("documents").get(0).get("id").asString();
+        verifier.post("/admin/verifications/"+application+"/approve",
+                Map.of("expectedVersion",1,"reason","Synthetic catalog check",
+                        "documentDecisions",List.of(Map.of("documentId",doc,"decision","ACCEPTED"))),200);
+        var view=visitor.get(publicProvider,200);
+        assertThat(view.get("reviewCount").asInt()).isZero();
+        assertThat(view.get("averageRating").isNull()).isTrue();
+        assertThat(view.get("offerings").size()).isZero();
+
+        for (var invalid:List.of(Map.of("fixedPriceCentavos",0),Map.of("fixedPriceCentavos",10000001),
+                Map.of("fixedPriceCentavos",1250.5),Map.of("durationMinutes",16),Map.of("priceMode","QUOTE"),
+                Map.of("priceMode",0),Map.of("status","PUBLISHED"),Map.of("providerId",UUID.randomUUID().toString()))) {
+            var bad=new HashMap<>(fixed);
+            bad.putAll(invalid);
+            provider.post(own,bad,400);
+        }
+        var missingDuration=new HashMap<>(fixed);
+        missingDuration.remove("durationMinutes");
+        provider.post(own,missingDuration,400);
+
+        byte[] source=photoWithMetadata();
+        var uploaded=provider.upload(source,"image/png","OFFERING",201);
+        assertThat(uploaded.get("scanStatus").asString()).isEqualTo("CLEAN");
+        String asset=uploaded.get("id").asString();
+        fixed.put("imageAssetId",asset);
+        fixed.put("imageConsent",true);
+        var draft=provider.post(own,fixed,201);
+        String id=draft.get("id").asString();
+        String publicOffer="/offerings/"+id;
+        String ownOffer=own+"/"+id;
+        visitor.get(publicOffer,404);
+        visitor.get(publicOffer+"/image",404);
+        visitor.get("/assets/"+asset,401);
+        provider.write("DELETE","/assets/"+asset,null,null,409);
+        var unconsented=new HashMap<>(fixed);
+        unconsented.put("imageConsent",false);
+        provider.write("PATCH",ownOffer,withVersion(unconsented,0),null,200);
+        provider.post(ownOffer+"/publish",Map.of("expectedVersion",0),409);
+        provider.post(ownOffer+"/publish",Map.of("expectedVersion",1),200);
+        visitor.get(publicOffer+"/image",404);
+        provider.write("PATCH",ownOffer,withVersion(fixed,2),null,200);
+        var available=visitor.get(publicOffer,200);
+        assertThat(available.get("fixedPriceCentavos").asLong()).isEqualTo(125000);
+        assertThat(available.get("durationMinutes").asInt()).isEqualTo(45);
+        assertThat(available.get("imageUrl").asString()).isEqualTo("/api/v1"+publicOffer+"/image");
+        assertThat(available.toString()).doesNotContain(asset,"expectedVersion","imageConsent","status",provider.email);
+        var media=visitor.raw("GET",publicOffer+"/image",null,new byte[0],null,null,null);
+        assertThat(media.statusCode()).isEqualTo(200);
+        assertThat(media.headers().firstValue("Content-Type")).contains("image/jpeg");
+        var derivative=ImageIO.read(new ByteArrayInputStream(media.body()));
+        assertThat(derivative.getWidth()).isEqualTo(1200);
+        assertThat(derivative.getHeight()).isEqualTo(120);
+        assertThat(new String(media.body(),US_ASCII)).doesNotContain("synthetic-location-marker");
+        assertThat(provider.raw("GET","/assets/"+asset,null,new byte[0],null,null,null).body()).isEqualTo(source);
+
+        var photo=provider.upload(sample(),"image/png","PROFILE",201).get("id").asString();
+        var owner=provider.get("/providers/me/profile",200);
+        var profileEdit=Map.of("publicName","Synthetic Catalog Provider","bio","Local catalog test","areaIds",List.of(AREA),
+                "profileAssetId",photo,"profileImageConsent",true,"expectedVersion",owner.get("version").asLong());
+        owner=provider.write("PATCH","/providers/me/profile",profileEdit,null,200);
+        assertThat(visitor.raw("GET",publicProvider+"/image",null,new byte[0],null,null,null).statusCode()).isEqualTo(200);
+
+        var quote=new HashMap<String,Object>(Map.of("categoryId",categoryId,"title","Synthetic windows",
+                "description","A test quote service","priceMode","QUOTE"));
+        var quoteDraft=provider.post(own,quote,201);
+        String quoteId=quoteDraft.get("id").asString();
+        provider.post(own+"/"+quoteId+"/publish",Map.of("expectedVersion",0),200);
+        assertThat(visitor.get("/offerings/"+quoteId,200).get("fixedPriceCentavos").isNull()).isTrue();
+        var disposable=provider.post(own,quote,201).get("id").asString();
+        provider.write("DELETE",own+"/"+disposable+"?expectedVersion=0",null,null,204);
+        provider.post(own+"/"+disposable+"/publish",Map.of("expectedVersion",0),404);
+        provider.write("DELETE",ownOffer+"?expectedVersion=3",null,null,409);
+
+        var restricted=new HashMap<>(quote);
+        restricted.put("categoryId",ruleCategory.get("id").asString());
+        String restrictedId=provider.post(own,restricted,201).get("id").asString();
+        provider.post(own+"/"+restrictedId+"/publish",Map.of("expectedVersion",0),409);
+        var other=new Browser().active();
+        other.post("/providers/me/profile",Map.of("publicName","Other Provider","bio","Test","areaIds",List.of(AREA)),201);
+        other.write("DELETE",ownOffer+"?expectedVersion=3",null,null,404);
+        other.post(ownOffer+"/unpublish",Map.of("expectedVersion",3),404);
+        other.get("/assets/"+asset,404);
+        assertThat(other.get(own,200).get("items").size()).isZero();
+
+        owner().update("UPDATE catalog.offerings SET created_at='2026-01-01T00:00:00Z' WHERE id IN (?,?)",
+                UUID.fromString(id),UUID.fromString(quoteId));
+        String filtered="/offerings?areaId="+AREA+"&categoryId="+categoryId+"&providerId="+providerId;
+        var first=visitor.get(filtered+"&limit=1",200);
+        var second=visitor.get(filtered+"&limit=1&cursor="+first.get("nextCursor").asString(),200);
+        assertThat(List.of(first.get("items").get(0).get("id").asString(),second.get("items").get(0).get("id").asString()))
+                .containsExactlyInAnyOrder(id,quoteId);
+        assertThat(second.get("nextCursor").isNull()).isTrue();
+        assertThat(visitor.get(filtered+"&priceMode=FIXED&q=SWEEP",200).get("items").get(0).get("id").asString()).isEqualTo(id);
+        assertThat(visitor.get(filtered+"&priceMode=QUOTE",200).get("items").get(0).get("id").asString()).isEqualTo(quoteId);
+        assertThat(visitor.get(filtered+"&q=untested",200).get("items").size()).isZero();
+        assertThat(visitor.get(filtered+"&cursor=bad",400).get("code").asString()).isEqualTo("INVALID_CURSOR");
+        visitor.get("/offerings?latitude=0",400);
+        visitor.get("/offerings?areaId="+UUID.randomUUID(),400);
+        visitor.get("/offerings?limit=51",400);
+
+        var inactive=Map.of("label","Synthetic Cleaning","active",false,"expectedVersion",0);
+        ops.write("PATCH",adminCategory,inactive,null,200);
+        ops.write("PATCH",adminCategory,inactive,null,409);
+        assertThat(visitor.get(filtered,200).get("items").size()).isZero();
+        visitor.get(publicOffer,404);
+        visitor.get(publicOffer+"/image",404);
+        ops.write("PATCH",adminCategory,Map.of("label","Synthetic Cleaning","active",true,"expectedVersion",1),null,200);
+        var profileVersion=owner.get("version").asLong();
+        String suspension="/admin/providers/"+providerId;
+        ops.post(suspension+"/suspend",Map.of("reason","Synthetic visibility check","expectedVersion",profileVersion),200);
+        visitor.get(publicProvider,404);
+        visitor.get(publicProvider+"/image",404);
+        visitor.get(publicOffer,404);
+        assertThat(visitor.get(filtered,200).get("items").size()).isZero();
+        ops.post(suspension+"/reinstate",Map.of("reason","Synthetic reinstatement","expectedVersion",profileVersion+1),200);
+        owner().update("UPDATE providers.areas SET active=false WHERE id=?",UUID.fromString(AREA));
+        try {
+            visitor.get(publicProvider,404);
+            visitor.get(publicOffer,404);
+            assertThat(visitor.get("/areas",200).get("items").size()).isZero();
+        } finally {
+            owner().update("UPDATE providers.areas SET active=true WHERE id=?",UUID.fromString(AREA));
+        }
+        provider.post(ownOffer+"/unpublish",Map.of("expectedVersion",3),200);
+        provider.write("DELETE",ownOffer+"?expectedVersion=4",null,null,409);
+        visitor.get(publicOffer,404);
+        var revoke=new HashMap<String,Object>(profileEdit);
+        revoke.put("profileImageConsent",false);
+        revoke.put("expectedVersion",profileVersion+2);
+        provider.write("PATCH","/providers/me/profile",revoke,null,200);
+        visitor.get(publicProvider+"/image",404);
+        owner().update("UPDATE identity.users SET status='DISABLED' WHERE email_normalized=?",provider.email);
+        visitor.get(publicProvider,404);
+        visitor.get("/offerings/"+quoteId,404);
+    }
+
+    private String submitCatalogApplication(Browser provider) throws Exception {
+        String asset=provider.upload(sample(),"image/png","VERIFICATION",201).get("id").asString();
+        var doc=Map.of("assetId",asset,"documentType","SYNTHETIC_ID","expiresOn",LocalDate.now().plusYears(1).toString());
+        String id=provider.post("/providers/me/applications",Map.of("documents",List.of(doc)),201).get("id").asString();
+        provider.post("/providers/me/applications/"+id+"/submit",Map.of("expectedVersion",0),200);
+        return id;
+    }
+
+    private static Map<String,Object> withVersion(Map<String,Object> fields, long version) {
+        var input=new HashMap<>(fields);
+        input.put("expectedVersion",version);
+        return input;
+    }
+
+    private static byte[] photoWithMetadata() throws Exception {
+        var image=new BufferedImage(1600,160,BufferedImage.TYPE_INT_RGB);
+        var writer=ImageIO.getImageWritersByFormatName("png").next();
+        var bytes=new ByteArrayOutputStream();
+        try (var output=new javax.imageio.stream.MemoryCacheImageOutputStream(bytes)) {
+            writer.setOutput(output);
+            var metadata=writer.getDefaultImageMetadata(javax.imageio.ImageTypeSpecifier.createFromRenderedImage(image),null);
+            var root=new javax.imageio.metadata.IIOMetadataNode("javax_imageio_png_1.0");
+            var text=new javax.imageio.metadata.IIOMetadataNode("tEXt");
+            var entry=new javax.imageio.metadata.IIOMetadataNode("tEXtEntry");
+            entry.setAttribute("keyword","Location");
+            entry.setAttribute("value","synthetic-location-marker");
+            text.appendChild(entry);
+            root.appendChild(text);
+            metadata.mergeTree(root.getNodeName(),root);
+            writer.write(null,new javax.imageio.IIOImage(image,null,metadata),null);
+        } finally { writer.dispose(); }
+        return bytes.toByteArray();
+    }
+
+    @Test @Order(5)
     void missingScannerNeverPromotesContent() throws Exception {
         scanner.stop();
         var user=new Browser().active();

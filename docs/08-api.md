@@ -1,13 +1,13 @@
 # REST API contract (canonical baseline)
 
-## Executable surface in P03
+## Executable surface through P04
 
-[OpenAPI 3.1.1](../contracts/openapi.yaml) version 0.2.0 and the [generated client](../packages/api-client/index.d.ts) define 37 operations for identity, areas, private assets, provider onboarding and staff decisions. Later sections remain design targets. P03 has no category, public provider, offering or booking endpoints. The private management listener serves liveness and database readiness. The API generates a UUID in `X-Request-ID` for each request. Missing routes return the problem format below with the same ID and a `urn:uuid:` instance. Caller-supplied IDs, query values and exception details stay out of the problem body.
+[OpenAPI 3.1.1](../contracts/openapi.yaml) version 0.3.0 and the [generated client](../packages/api-client/index.d.ts) define 52 operations for identity, verification, provider onboarding and the local catalog. The booking and later sections remain design targets. The private management listener serves liveness and database readiness. The API generates a UUID in `X-Request-ID` for each request. Missing routes return the problem format below with the same ID and a `urn:uuid:` instance. Caller-supplied IDs, query values and exception details stay out of the problem body.
 
 Base /api/v1, UTF-8 JSON except upload stream. For each phase, write/update executable contracts/openapi.yaml with exact schemas, examples, auth and errors for that phase; generate client; lint and test. Do not expose a route from later phase until implemented. Routes below are relative to base. Clients do not construct IDs, statuses, currency, ownership or totals.
 
 ## Conventions
-- IDs UUID strings, timestamps ISO-8601 UTC, date YYYY-MM-DD, local time HH:mm, enum strings uppercase. Money integer centavos, currency PHP. No floats. Max amount proposed 10,000,000 centavos (₱100,000; owner verify), description 2000 chars, title 100, display name 80, search 100, message 2000, reason 500, review comment 1000. Reject malformed/unexpected write fields; validate lengths/ranges.
+- IDs UUID strings, timestamps ISO-8601 UTC, date YYYY-MM-DD, local time HH:mm, enum strings uppercase. Money integer centavos, currency PHP. No floats. Fixed offerings are capped at 10,000,000 centavos (₱100,000). Limits include 2,000 characters for descriptions and messages, 100 for titles and search, 80 for display names, 500 for reasons and 1,000 for review comments. Reject malformed/unexpected write fields; validate lengths/ranges.
 - GET single returns resource object, list {items:[],nextCursor:string|null}; default limit 20 max 50. Sort stable by createdAt DESC/id DESC unless search name sort documented. Cursor opaque, reject invalid cursor. Filter allowlist, never raw query.
 - Create returns 201 resource, command 200 resource (204 if explicitly marked), errors application/problem+json {type,title,status,code,detail,instance,requestId,fieldErrors?:[{field,code,message}]}. Do not leak stack, private object existence, raw DB/PSP details.
 - 400 INVALID_INPUT / INVALID_CURSOR; 401 AUTH_REQUIRED; 403 FORBIDDEN / EMAIL_NOT_VERIFIED / CSRF_INVALID; 404 NOT_FOUND (including objects not visible to actor); 409 STALE_VERSION / INVALID_TRANSITION / SLOT_UNAVAILABLE / REQUEST_ALREADY_BOOKED / QUOTE_EXPIRED / IDEMPOTENCY_CONFLICT / DUPLICATE_REVIEW; 413 FILE_TOO_LARGE; 415 UNSUPPORTED_MEDIA; 429 RATE_LIMITED (Retry-After); 503 DEPENDENCY_UNAVAILABLE. Map expected unique/exclusion constraint violations to stable errors.
@@ -18,9 +18,9 @@ Base /api/v1, UTF-8 JSON except upload stream. For each phase, write/update exec
 ## Core DTO shapes
 Notation: ? optional; [] array. All response fields mapped explicitly; internal entities never serialized.
 - Actor {id,email,displayName,status,roles[],emailVerified,version}; session cookie only, no password/hash/tokens.
-- Area {id,slug,label,municipality,province}; Category {id,slug,label,description?,imageUrl?}; Address {id,areaId,label,line1,line2?,postalCode?,version}; exact address private.
-- PublicProvider {id,slug,publicName,bio,profileImageUrl?,verified,areaIds[],reviewCount,averageRating?}; average null if count zero. OwnerProvider adds status,version; application separately.
-- Offering {id,provider:PublicProvider (summary id/name/image/verified),categoryId,title,description,priceMode,fixedPriceCentavos?,durationMinutes?,imageUrl?,areaIds[],status? (owner only),version (public safe revision)}.
+- Area {id,slug,label,municipality,province}; Category {id,slug,label,description?}; Address {id,areaId,label,line1,line2?,postalCode?,version}; exact address private.
+- PublicProvider {id,slug,publicName,bio,profileImageUrl?,verified,areaIds[],reviewCount,averageRating}; average is null if count is zero. OwnerProvider adds status, version and profileImageConsent. The application is a separate resource.
+- Offering {id,provider:PublicProvider (summary id/name/image/verified),categoryId,title,description,priceMode,fixedPriceCentavos,durationMinutes,imageUrl?,areaIds[],status?,imageAssetId?,imageConsent? (owner only),version (public safe revision)}. Price and duration are nullable as determined by the mode.
 - Slot {startAt,endAt}; Schedule {version,weekly:[{dayOfWeek,startLocal,endLocal}],overrides:[{localDate,closed,intervals:[{startLocal,endLocal}]}]}.
 - JobRequest {id,categoryId,areaId,description,windowStart,windowEnd,status,expiresAt,createdAt,version,quoteCount? (customer),acceptedQuoteId? (customer),address? (customer only)}.
 - Quote {id,requestId,provider:PublicProvider(summary),offeringId,amountCentavos,currency,scope,startAt,endAt,status,expiresAt,version}.
@@ -59,14 +59,14 @@ Privacy kinds are ACCESS, CORRECTION, DELETION and DEACTIVATION. Create and list
 | DELETE /me/addresses/{id} | C | expectedVersion query → 204; snapshots preserved per retention |
 | POST /me/privacy-requests * | U | {kind,description?} → {id,status} |
 | GET /me/privacy-requests | U | page own privacy requests |
-| POST /assets | C | multipart file,purpose (PROFILE or VERIFICATION) → Asset, subject to quotas |
+| POST /assets | C | multipart file,purpose (PROFILE, OFFERING or VERIFICATION) → Asset, subject to quotas |
 | GET /assets/{id} | authorized | safe clean file stream or short-lived access; audit verification read |
 | GET /assets/{id}/status | authorized | Asset |
 | DELETE /assets/{id} | owner if unused | → 204; reference/retention checks |
 
 ## Provider onboarding & public reference (P03/P04)
 
-In P03 a draft has zero or one document. Submit requires exactly one valid document. Approval requires a decision of ACCEPTED on that document. Rejection also requires a document decision. The admin provider detail page resolves the authorized queue item. Private profile images use authenticated file paths. No public derivatives exist in P03.
+In P03 a draft has zero or one document. Submit requires exactly one valid document. Approval requires a decision of ACCEPTED on that document. Rejection also requires a document decision. The admin provider detail page resolves the authorized queue item. Owner profile photos use authenticated file paths. Public viewers can only receive consented derivatives through the eligible catalog resource. Unconsented photos remain private.
 
 | Method path | Actor | Input → result |
 |---|---|---|
@@ -74,7 +74,7 @@ In P03 a draft has zero or one document. Submit requires exactly one valid docum
 | GET /categories | P | active categories page |
 | POST /providers/me/profile | C | {publicName,bio,areaIds[]} → OwnerProvider; provider role granted |
 | GET /providers/me/profile | V | OwnerProvider |
-| PATCH /providers/me/profile | V | {publicName,bio,areaIds[],profileAssetId?,expectedVersion} → OwnerProvider |
+| PATCH /providers/me/profile | V | {publicName,bio,areaIds[],profileAssetId?,profileImageConsent?,expectedVersion} → OwnerProvider |
 | POST /providers/me/applications | V | {documents:[{assetId,documentType:SYNTHETIC_ID,expiresOn}]} → Application DRAFT |
 | GET /providers/me/applications | V | page Application |
 | PATCH /providers/me/applications/{id} | V | {documents[],expectedVersion} → Application DRAFT only |
@@ -86,19 +86,24 @@ In P03 a draft has zero or one document. Submit requires exactly one valid docum
 | GET /admin/providers | AO | ?status,cursor → page OwnerProvider |
 | POST /admin/providers/{id}/suspend * | AO | {reason,expectedVersion} → OwnerProvider |
 | POST /admin/providers/{id}/reinstate * | AO | {reason,expectedVersion} → OwnerProvider |
-| POST /providers/me/offerings | V approved | {categoryId,title,description,priceMode,fixedPriceCentavos?,durationMinutes?,imageAssetId?} → Offering DRAFT |
+| POST /providers/me/offerings | V approved | {categoryId,title,description,priceMode,fixedPriceCentavos?,durationMinutes?,imageAssetId?,imageConsent?} → Offering DRAFT |
 | GET /providers/me/offerings | V | page Offering |
 | PATCH /providers/me/offerings/{id} | V approved | same editable fields + expectedVersion → Offering |
+| DELETE /providers/me/offerings/{id} | V | expectedVersion query → 204 for own never-published draft |
 | POST /providers/me/offerings/{id}/publish | V approved | {expectedVersion} → Offering |
 | POST /providers/me/offerings/{id}/unpublish | V | {expectedVersion} → Offering |
-| GET /offerings | P | ?areaId,categoryId,q,priceMode,cursor,limit → page Offering |
+| GET /offerings | P | ?areaId,categoryId,providerId,q,priceMode,cursor,limit → page Offering |
 | GET /offerings/{id} | P | Offering |
-| GET /providers/{id} | P | PublicProvider + published offerings (limit 20, use /offerings?providerId for more) |
+| GET /providers/{id} | P | PublicProvider with up to 20 published offerings |
+| GET /providers/{id}/image | P | JPEG derivative only while eligible and consented |
+| GET /offerings/{id}/image | P | JPEG derivative only while the offering is visible and consented |
 | GET /admin/categories | AO | all statuses page |
 | POST /admin/categories | AO | {slug,label,description?,credentialRule?,active} → Category admin |
 | PATCH /admin/categories/{id} | AO | {label,description?,credentialRule?,active,expectedVersion} → Category admin |
 
-GET /offerings also supports providerId. Server validates allowed filters/region and visibility. Provider availability/schedules in P05, not catalog.
+Public searches match normalized terms in the title and description. Keyset pages use creation time and UUID descending. Search validates the area, price mode, cursor and allowed parameters. Provider pages return the first 20 offerings. Use the provider filter for further pages. Ineligible or hidden resource and derivative IDs return 404. Catalog reads include no private IDs, addresses or identity evidence. The review projection returns `reviewCount: 0` and `averageRating: null` until P08.
+
+Fixed offerings require a positive price and a positive duration in 15-minute increments. Quote-mode offerings have a null price and can omit duration. An offering edit replaces editable fields, so an absent image ID detaches the photo. A profile edit without photo fields preserves the existing photo and consent. Replacing the profile photo without consent clears consent. Public image responses use no-store and JPEG content. Staging and production keep the synthetic catalog closed. Provider scheduling belongs to P05.
 
 ## Scheduling, direct booking, quote (P05)
 | Method path | Actor | Input → result |

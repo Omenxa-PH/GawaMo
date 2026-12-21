@@ -514,6 +514,216 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active categories (public) */
+        get: operations["listCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offerings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search eligible published offerings (public)
+         * @description Matches normalized title and description terms. Results use descending creation time and UUID order. The local synthetic catalog is disabled in deployed environments.
+         */
+        get: operations["searchOfferings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offerings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a published offering (public) */
+        get: operations["getOffering"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offerings/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a consented published offering image derivative (public) */
+        get: operations["getOfferingImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/providers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an eligible provider and their first 20 offerings (public) */
+        get: operations["getPublicProvider"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/providers/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a consented eligible provider photo derivative (public) */
+        get: operations["getProviderImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/providers/me/offerings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List owned offerings (provider) */
+        get: operations["listOwnOfferings"];
+        put?: never;
+        /** Create an offering draft (eligible provider) */
+        post: operations["createOffering"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/providers/me/offerings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an owned, never-published draft (provider) */
+        delete: operations["deleteOfferingDraft"];
+        options?: never;
+        head?: never;
+        /** Update an owned offering (eligible provider) */
+        patch: operations["editOffering"];
+        trace?: never;
+    };
+    "/providers/me/offerings/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish an owned offering (eligible provider) */
+        post: operations["publishOffering"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/providers/me/offerings/{id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unpublish an owned offering (provider) */
+        post: operations["unpublishOffering"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all categories (MFA operations) */
+        get: operations["listAdminCategories"];
+        put?: never;
+        /** Create a category (MFA operations) */
+        post: operations["createCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a category (MFA operations) */
+        patch: operations["editCategory"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -647,7 +857,7 @@ export interface components {
             /** Format: binary */
             file: string;
             /** @enum {string} */
-            purpose: "VERIFICATION" | "PROFILE";
+            purpose: "VERIFICATION" | "PROFILE" | "OFFERING";
         };
         Asset: {
             /** Format: uuid */
@@ -658,6 +868,139 @@ export interface components {
             mediaType: "image/jpeg" | "image/png" | "application/pdf";
             byteSize: number;
         };
+        CatalogCategory: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            label: string;
+            description?: string;
+        };
+        CatalogCategoryPage: {
+            items: components["schemas"]["CatalogCategory"][];
+            nextCursor: string | null;
+        };
+        AdminCategory: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            label: string;
+            description: string | null;
+            credentialRule: string | null;
+            active: boolean;
+            version: number;
+        };
+        AdminCategoryPage: {
+            items: components["schemas"]["AdminCategory"][];
+            nextCursor: string | null;
+        };
+        NewCategory: {
+            slug: string;
+            label: string;
+            description?: string | null;
+            credentialRule?: string | null;
+            active: boolean;
+        };
+        EditCategory: {
+            label: string;
+            description?: string | null;
+            credentialRule?: string | null;
+            active: boolean;
+            expectedVersion: number;
+        };
+        CatalogProviderSummary: {
+            /** Format: uuid */
+            id: string;
+            publicName: string;
+            profileImageUrl?: string;
+            verified: boolean;
+        };
+        CatalogProvider: {
+            /** Format: uuid */
+            id: string;
+            publicName: string;
+            profileImageUrl?: string;
+            verified: boolean;
+            slug: string;
+            bio: string;
+            areaIds: string[];
+            reviewCount: number;
+            averageRating: number | null;
+            offerings: components["schemas"]["PublicOffering"][];
+        };
+        /** @enum {string} */
+        PriceMode: "FIXED" | "QUOTE";
+        PublicOffering: {
+            /** Format: uuid */
+            id: string;
+            provider: components["schemas"]["CatalogProviderSummary"];
+            /** Format: uuid */
+            categoryId: string;
+            title: string;
+            description: string;
+            priceMode: components["schemas"]["PriceMode"];
+            fixedPriceCentavos: number | null;
+            durationMinutes: number | null;
+            areaIds: string[];
+            version: number;
+            imageUrl?: string;
+        };
+        PublicOfferingPage: {
+            items: components["schemas"]["PublicOffering"][];
+            nextCursor: string | null;
+        };
+        OwnerOffering: {
+            /** Format: uuid */
+            id: string;
+            provider: components["schemas"]["CatalogProviderSummary"];
+            /** Format: uuid */
+            categoryId: string;
+            title: string;
+            description: string;
+            priceMode: components["schemas"]["PriceMode"];
+            fixedPriceCentavos: number | null;
+            durationMinutes: number | null;
+            areaIds: string[];
+            version: number;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
+            /** Format: uuid */
+            imageAssetId?: string;
+            imageConsent: boolean;
+        };
+        OwnerOfferingPage: {
+            items: components["schemas"]["OwnerOffering"][];
+            nextCursor: string | null;
+        };
+        /** @description FIXED requires an integer price and duration. QUOTE requires a null or absent price. Consent requires a clean offering image with a scanned derivative. */
+        NewOffering: {
+            /** Format: uuid */
+            categoryId: string;
+            title: string;
+            description: string;
+            priceMode: components["schemas"]["PriceMode"];
+            fixedPriceCentavos?: number | null;
+            durationMinutes?: number | null;
+            /** Format: uuid */
+            imageAssetId?: string | null;
+            imageConsent?: boolean;
+        };
+        /** @description Replaces editable fields. Omit imageAssetId and imageConsent to detach the image and withdraw consent. */
+        EditOffering: {
+            /** Format: uuid */
+            categoryId: string;
+            title: string;
+            description: string;
+            priceMode: components["schemas"]["PriceMode"];
+            fixedPriceCentavos?: number | null;
+            durationMinutes?: number | null;
+            /** Format: uuid */
+            imageAssetId?: string | null;
+            imageConsent?: boolean;
+            expectedVersion: number;
+        };
+        OfferingVersion: {
+            expectedVersion: number;
+        };
         OwnerProvider: {
             /** Format: uuid */
             id: string;
@@ -666,6 +1009,7 @@ export interface components {
             bio: string;
             areaIds: string[];
             profileImageUrl?: string;
+            profileImageConsent: boolean;
             verified: boolean;
             reviewCount: number;
             averageRating: number | null;
@@ -684,6 +1028,7 @@ export interface components {
             areaIds: string[];
             /** Format: uuid */
             profileAssetId?: string;
+            profileImageConsent?: boolean;
             expectedVersion: number;
         };
         NewDocument: {
@@ -1839,6 +2184,416 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerProvider"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    listCategories: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogCategoryPage"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    searchOfferings: {
+        parameters: {
+            query?: {
+                areaId?: string;
+                categoryId?: string;
+                providerId?: string;
+                q?: string;
+                priceMode?: components["schemas"]["PriceMode"];
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicOfferingPage"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getOffering: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicOffering"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getOfferingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getPublicProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProvider"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getProviderImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    listOwnOfferings: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerOfferingPage"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    createOffering: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOffering"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerOffering"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    deleteOfferingDraft: {
+        parameters: {
+            query: {
+                expectedVersion: components["parameters"]["Version"];
+            };
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    editOffering: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditOffering"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerOffering"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    publishOffering: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferingVersion"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerOffering"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    unpublishOffering: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferingVersion"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerOffering"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    listAdminCategories: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategoryPage"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    createCategory: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCategory"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategory"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    editCategory: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditCategory"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategory"];
                 };
             };
             "4XX": components["responses"]["Error"];

@@ -1,6 +1,9 @@
 package com.omnexa.gawamo.operations.internal;
 
 import java.io.*;
+import java.awt.Color;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
@@ -8,6 +11,7 @@ import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,13 +26,15 @@ class AssetService implements PrivateAssets {
     private final LocalObjects objects;
     private final TransactionTemplate tx;
     private final Audit audit;
+    private final ObjectProvider<Reference> references;
     record Stored(Asset asset,UUID owner,String key,String purpose,byte[] checksum) {}
 
-    AssetService(JdbcTemplate db,LocalObjects objects,TransactionTemplate tx,Audit audit) {
+    AssetService(JdbcTemplate db,LocalObjects objects,TransactionTemplate tx,Audit audit,ObjectProvider<Reference> references) {
         this.db=db;
         this.objects=objects;
         this.tx=tx;
         this.audit=audit;
+        this.references=references;
     }
 
     // Only simple, single-revision PDFs with a traditional cross-reference table are accepted locally.
@@ -72,7 +78,7 @@ class AssetService implements PrivateAssets {
     }
 
     public Asset upload(UUID owner,String purpose,String type,byte[] data) {
-        check("VERIFICATION".equals(purpose) || "PROFILE".equals(purpose));
+        check(purpose!=null && Set.of("VERIFICATION","PROFILE","OFFERING").contains(purpose));
         if (data.length>10485760) throw new Failure(413,"FILE_TOO_LARGE");
         if (!validContent(purpose,type,data)) throw new Failure(415,"UNSUPPORTED_MEDIA");
         objects.ready();
@@ -96,11 +102,40 @@ class AssetService implements PrivateAssets {
             throw failure;
         }
         String result=objects.scan(data);
-        db.update("""
-                UPDATE operations.assets SET scan_status=?,version=version+1,updated_at=now()
-                WHERE id=? AND scan_status='PENDING' AND deleted_at IS NULL
-                """,result,id);
+        byte[] jpeg="CLEAN".equals(result) && !"VERIFICATION".equals(purpose) ? safeJpeg(data) : null;
+        boolean derivativeClean=jpeg!=null && "CLEAN".equals(objects.scan(jpeg));
+        tx.executeWithoutResult(s -> {
+            int changed=db.update("""
+                    UPDATE operations.assets SET scan_status=?,version=version+1,updated_at=now()
+                    WHERE id=? AND scan_status='PENDING' AND deleted_at IS NULL
+                    """,result,id);
+            if (changed==1 && derivativeClean) {
+                db.update("INSERT INTO operations.image_derivatives(asset_id,jpeg) VALUES(?,?)",id,jpeg);
+            }
+        });
         return new Asset(id,result,type,data.length);
+    }
+
+    // Encode only the pixels from a previously validated image. Never copy input metadata.
+    private static byte[] safeJpeg(byte[] data) {
+        try (var input=new MemoryCacheImageInputStream(new ByteArrayInputStream(data));
+             var output=new ByteArrayOutputStream()) {
+            var reader=ImageIO.getImageReaders(input).next();
+            BufferedImage source;
+            try {
+                reader.setInput(input,true,true);
+                source=reader.read(0);
+            } finally { reader.dispose(); }
+            double scale=Math.min(1.0,1200.0/Math.max(source.getWidth(),source.getHeight()));
+            var resized=new BufferedImage(Math.max(1,(int)(source.getWidth()*scale)),
+                    Math.max(1,(int)(source.getHeight()*scale)),BufferedImage.TYPE_INT_RGB);
+            var graphics=resized.createGraphics();
+            try {
+                graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                graphics.drawImage(source,0,0,resized.getWidth(),resized.getHeight(),Color.WHITE,null);
+            } finally { graphics.dispose(); }
+            return ImageIO.write(resized,"jpeg",output) && output.size()<=2097152 ? output.toByteArray() : null;
+        } catch (IOException | RuntimeException failure) { return null; }
     }
 
     private Stored lookup(UUID user,UUID id,boolean reviewer,boolean lock) {
@@ -136,10 +171,25 @@ class AssetService implements PrivateAssets {
         if (!stored.asset().scanStatus().equals("CLEAN")) throw conflict();
     }
 
+    public void requireDerivative(UUID owner,UUID id,String purpose) {
+        requireClean(owner,id,purpose);
+        if (!db.queryForObject("SELECT EXISTS(SELECT FROM operations.image_derivatives WHERE asset_id=?)",
+                Boolean.class,id)) throw conflict();
+    }
+
+    public Content derivative(UUID id) {
+        return db.query("""
+                SELECT d.jpeg FROM operations.image_derivatives d JOIN operations.assets a ON a.id=d.asset_id
+                WHERE a.id=? AND a.scan_status='CLEAN' AND a.deleted_at IS NULL AND a.purpose IN ('OFFERING','PROFILE')
+                """,(r,n) -> new Content("image/jpeg",r.getBytes("jpeg")),id)
+                .stream().findFirst().orElseThrow(Failure::missing);
+    }
+
     public void remove(UUID user,UUID id,BooleanSupplier referenced) {
         String key=tx.execute(s -> {
             Stored stored=lookup(user,id,false,true);
-            if (referenced.getAsBoolean()) throw conflict();
+            if (referenced.getAsBoolean() || references.orderedStream().anyMatch(ref -> ref.references(id))) throw conflict();
+            db.update("DELETE FROM operations.image_derivatives WHERE asset_id=?",id);
             db.update("UPDATE operations.assets SET deleted_at=now(),updated_at=now(),version=version+1 WHERE id=?",id);
             audit.record(user,"ASSET_REMOVED","ASSET",id,null);
             return stored.key();

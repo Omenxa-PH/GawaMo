@@ -8,8 +8,8 @@ P03 loads private data only after a same-origin session check. Staff see the aut
 |---|---|---|---|
 | / | public | Location picker, service search, actual service categories/profiles | Pilot area only; no fabricated recommendations |
 | /services | public | Search/filter by city/category/price mode; cursor-based list of offerings | Empty area/change filters; retry |
-| /services/[offeringId] | public | Offering photo/category, price/duration, provider profile, service area; book or request quote | Unpublished 404; unavailable schedule |
-| /professionals/[providerId] | public | Verified status explanation, approved public offerings, genuine reviews | Not approved/suspended 404 |
+| /services/[offeringId] | public | Offering photo/category, price/duration, provider profile, service area; booking actions begin in P05 | Unpublished 404; unavailable schedule |
+| /professionals/[providerId] | public | Verification explanation, published offerings, empty review summary until P08 | Not approved/suspended 404 |
 | /login | public | Email/password, reset/new registration links | Generic failures, rate limits |
 | /register | public | Name/email/password, terms/version and privacy notice | Verification required, resend |
 | /verify-email | public | Token verification flow | expired/invalid/resend |
@@ -28,7 +28,7 @@ P03 loads private data only after a same-origin session check. Staff see the aut
 | /provider/apply | verified | Provider profile + credentials upload + submit | synthetic files only in local testing, edit draft or start again after rejection |
 | /provider | approved provider or applicant | Application state/actual next jobs/requests | pending/rejected with reason; no false KPI |
 | /provider/profile | provider owner | Bio, areas, profile image, verification state | publication gating |
-| /provider/offerings | approved provider | List, create/edit/publish or unpublish | category/price validation |
+| /provider/offerings | approved provider | List, create/edit/publish or unpublish, delete never-published drafts | category/price validation |
 | /provider/calendar | approved provider | Weekly schedule, exceptions, confirmed slots | conflicts and readonly past |
 | /provider/requests | approved provider | Direct requests (pending booking) and eligible custom job leads | filtered mode, expiry |
 | /provider/requests/[requestId] | eligible provider | Custom job description, coarse area, submit or withdraw quote | security: own quote only |

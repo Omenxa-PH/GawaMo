@@ -18,12 +18,13 @@ export function Profile({ create = false }: { create?: boolean }) {
     {locked && <Feedback>Profile changes are unavailable during review or suspension.</Feedback>}
     <form method="post" className="panel stack" onSubmit={event => {
       const data = fields(event);
-      const body = { publicName: value(data, "publicName"), bio: value(data, "bio"), areaIds: [value(data, "area")] };
+      const body = { publicName: value(data, "publicName"), bio: value(data, "bio"), areaIds: data.getAll("area").map(String) };
       void action.run(async () => {
         if (current) {
           const file = data.get("photo");
           const profileAssetId = file instanceof File && file.size ? await upload(file, "PROFILE") : undefined;
-          await write("patch", "/providers/me/profile", { ...body, expectedVersion: current.version, profileAssetId });
+          const profileImageConsent = !!(profileAssetId || current.profileImageUrl) && data.has("profileImageConsent");
+          await write("patch", "/providers/me/profile", { ...body, expectedVersion: current.version, profileAssetId, profileImageConsent });
           profile.reload();
           return "Your profile was saved.";
         }
@@ -35,11 +36,20 @@ export function Profile({ create = false }: { create?: boolean }) {
         <Field id="publicName" name="publicName" label="Provider name" defaultValue={current?.publicName} required maxLength={80} />
         <Field as="textarea" id="bio" name="bio" label="About your services" defaultValue={current?.bio} required maxLength={2000}
           hint="Leave out contact information and home addresses." />
-        <Field as="select" id="area" name="area" label="Service area" defaultValue={current?.areaIds[0]} required>
+        <Field as="select" id="area" name="area" label="Service area" multiple={areas.data.items.length > 1}
+          defaultValue={areas.data.items.length > 1 ? current?.areaIds : current?.areaIds[0]} required>
           {areas.data.items.map(area => <option key={area.id} value={area.id}>{area.label}, {area.province}</option>)}
         </Field>
         {!create && <Field id="photo" name="photo" label="Replace profile photo (optional)" type="file"
-          accept="image/jpeg,image/png" hint="Use a synthetic JPEG or PNG up to 10 MB. Files remain private." />}
+          accept="image/jpeg,image/png" hint="Use a synthetic JPEG or PNG up to 10 MB."
+          onChange={event => {
+            const consent = event.currentTarget.form?.elements.namedItem("profileImageConsent");
+            if (consent instanceof HTMLInputElement) consent.checked = false;
+          }} />}
+        {!create && <label className="consent">
+          <input type="checkbox" name="profileImageConsent" defaultChecked={current?.profileImageConsent} />
+          Show a sanitized copy of this photo on the public provider profile when eligible.
+        </label>}
         {create && <label className="consent"><input type="checkbox" required /> This application is for an adult solo test provider.</label>}
       </fieldset>
       {current?.profileImageUrl && <a href={current.profileImageUrl} download>Download current private photo</a>}
@@ -60,9 +70,9 @@ export function ProviderHome() {
       <Badge tone={item.verified ? "success" : "warning"}>{item.status.toLowerCase()}</Badge>
       <p>{item.status === "PENDING" ? "Your application is with a verifier." :
         item.status === "SUSPENDED" ? "New work is unavailable while your profile is suspended." :
-        item.verified ? "Your test identity was reviewed. Service listings and bookings are closed." :
+        item.verified ? "Your test identity was reviewed. You can manage synthetic service listings." :
         "Open your application to review the next steps."}</p>
-      <div className="row"><a href="/provider/apply">View application</a><a href="/provider/profile">View profile</a></div>
+      <div className="row"><a href="/provider/apply">View application</a><a href="/provider/profile">View profile</a>{item.verified && <a href="/provider/offerings">Manage offerings</a>}</div>
     </section>
   </>;
 }
