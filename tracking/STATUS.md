@@ -2,11 +2,11 @@
 
 **Current phase:** P04 (catalog)
 
-**Gate:** BLOCKED
+**Gate:** READY_FOR_REVIEW
 
 **Owner approval:** P00, [P01](#p01-owner-approval) and [P02](#p02-owner-approval) approved on 2026-12-20. [P03](#p03-owner-approval) approved on 2026-12-21.
 
-The [P04 implementation and local gates](#p04-catalog-handoff) are recorded below. [Hosted verification](#p04-hosted-verification) failed the database image digest check. Phase approval is pending. The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
+The [P04 catalog checks](#p04-catalog-handoff) and [hosted verification](#p04-hosted-verification) passed. Owner approval is pending. The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
 
 ## Phase log
 | Phase | State | Commit / evidence | Owner approval |
@@ -15,7 +15,7 @@ The [P04 implementation and local gates](#p04-catalog-handoff) are recorded belo
 | P01 | APPROVED | `0af685df2d5c398f4b9ad8040a9cf9435f7a5dc6` · [approval and checks](#p01-owner-approval) | Owner · 2026-12-20 |
 | P02 | APPROVED | `866edf229bc94616a0927717d4738f77038c75f9` · [approval and checks](#p02-owner-approval) | Owner · 2026-12-20 |
 | P03 | APPROVED | `482cbf7ef19ea3601bd63ceea6b04a4a54f0f685` · [approval and checks](#p03-owner-approval) | Owner · 2026-12-21 |
-| P04 | BLOCKED | `a808be079a153d778e63cffba2cf908ba3c7bf0e` · [local checks and hosted CI blocker](#p04-catalog-handoff) | — |
+| P04 | READY_FOR_REVIEW | `f6e148e7524f64694dee178c0209ed4319ba2283` · [hosted and local checks](#p04-hosted-verification) · [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) | — |
 | P05 | NOT_STARTED | — | — |
 | P06 | NOT_STARTED | — | — |
 | P07 | NOT_STARTED | — | — |
@@ -34,16 +34,18 @@ The [primary-source log](../docs/13-references.md#p00-verification-log--2026-12-
 | API | Corretto JDK 21.0.13.1.2, Spring Boot 4.2.1, Maven 3.10.3, Wrapper 3.3.4, managed JUnit Jupiter 6.1.3 | Used the exact approved Corretto patch in an isolated tools directory. Wrapper and backend tests passed. |
 | Web | Node 26.15.1 LTS, pnpm 12.30.1, Next.js 16.5.3, React and React DOM 19.3.1, strict TypeScript 6.0.3 | Frozen install, lint, typecheck, tests and production build passed. The isolated generator workspace pins TypeScript 5.9.3 for its ^5.x peer. |
 | Data | PostgreSQL 18.7, PostGIS 3.7.0, `btree_gist` | `gawamo-postgis@sha256:a8394ae2ce4763188c8783d61c6d6c6962b3a9a1b2f4449c476d8fc831321d90`. [P04 image verification](#p04-hosted-verification) covers the updated build. |
-| Supporting services | Local mail catcher and private object store deferred until needed | Verify and pin required images in the phase that introduces them. |
+| Supporting services | Local mailbox, RustFS 1.1.0 and ClamAV 1.5.5 | Both [private service pins](../infra/compose/identity.yaml) passed local and hosted checks. |
 
 ## P04 hosted verification
 
-**2026-12-21 · [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) · BLOCKED.** The owner authorized publishing snapshots with GitHub no-reply metadata, followed by an image reproducibility correction with strict digest checks. Local history remains separate. No merge, deployment or phase approval was authorized.
+**2026-12-21 · [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) · READY_FOR_REVIEW.** The [Foundation workflow](https://github.com/Omenxa-PH/GawaMo/actions/runs/50758417255) passed on `0b940ae` after two build corrections. The owner authorized publishing snapshots with GitHub no-reply metadata, followed by an image reproducibility correction with strict digest checks. Local history remains separate. No merge, deployment or phase approval was authorized.
 
 | Local revision | Published snapshot | Identical Git tree |
 |---|---|---|
 | P03 `95c99dc` | [main · bf998a4](https://github.com/Omenxa-PH/GawaMo/commit/bf998a48b3ceed1502d2477c611acede60124524) | `2ce1e5ad19bc3af68fa81fc6ed6810c32a9facde` |
 | P04 `221ce28` | [p04-catalog · f8d554a](https://github.com/Omenxa-PH/GawaMo/commit/f8d554a5dd6a10acc9275fe1b0b04da37f0f3bdb) | `52307cb972876c3e983f47aa079eed559c97c795` |
+| Date correction `9fece4a` | [989abfc](https://github.com/Omenxa-PH/GawaMo/commit/989abfc16987ab6c51d010b19217047c0736e51f) | `d04717c94f87fa0f43c0ac45376214f81a6dbb71` |
+| Verified P04 `f6e148e` | [0b940ae](https://github.com/Omenxa-PH/GawaMo/commit/0b940ae60c8b57ca7b72542011cbde58ff62f973) | `74e18440a2c8b5f46215140f8827838d96b38589` |
 
 | Command or gate | Result and proof |
 |---|---|
@@ -62,10 +64,15 @@ The [primary-source log](../docs/13-references.md#p00-verification-log--2026-12-
 | `pnpm api:verify`, `SMOKE_WEB_PORT=3173 pnpm smoke`, `pnpm db:stop` | PASS 0 each. 12 unit and architecture tests, 13 real integration tests, no skips or failures, packaged smoke passed. See `final-{api-verify,smoke,db-stop}.log`. |
 | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` | PASS 0 each. Six web tests and production build. See `web-{lint,typecheck,tests,build}.log`. |
 | Isolated `infra/scripts/build-db.sh` against the original mismatched pin | Expected rejection, exit 1. The assertion of that rejection exited 0. See `digest-negative.log`. |
+| `pnpm db:up`, `pnpm identity:up`, `pnpm --filter @gawamo/web test:identity`, `sh "$review/browser.sh"`, `pnpm identity:stop`, `pnpm db:stop` | PASS 0 each. Two isolated browser runs on the new images. Six identity captures, 35 catalog layout checks at five widths and one empty-state capture. No axe or overflow findings. See `identity-browser.log`, `catalog-browser.log` and `checks.txt` under the local log directory (`$review`). |
+| `DESIGN_OUTPUT="$review/design-gallery" DESIGN_PREVIEW_PORT=4173 pnpm --filter @gawamo/web test:design`, `pnpm scan`, `git diff --check 95c99dc..HEAD` | PASS 0 each. 75 captures, 18 isolation probes, keyboard checks and the workspace scan. See `design-browser.log` and `final-scan-workspace.log`. |
+| `gh run watch 50758417255 --exit-status`, `gh pr checks 1`, `gh run view 50758417255 --log` | PASS 0 each. [Hosted job](https://github.com/Omenxa-PH/GawaMo/actions/runs/50758417255/job/156631517623) verified all three strict digests, the contract test, 12 unit and architecture tests, 13 PostgreSQL integration tests and six web tests. Lint, typecheck, build, packaged smoke and all scans passed. See `50758417255.log`. |
+
+**Review scope.** Review `git diff 95c99dc..f6e148e` locally or [the equivalent public diff](https://github.com/Omenxa-PH/GawaMo/compare/bf998a4...0b940ae). The original P03 snapshot on `main` still has the earlier image pins. The PR remains open. GitHub reported `main` unprotected. Branch protection settings were left unchanged. Keep the development history private when publishing subsequent revisions. [P05 booking](../prompts/P05-booking.md) requires explicit P04 owner approval.
 
 ## P04 catalog handoff
 
-**2026-12-21 · BLOCKED on hosted CI · R01 locally verified, R04 catalog locally verified.** The implementation is `a808be079a153d778e63cffba2cf908ba3c7bf0e` on `p04-catalog`, based on the P03 approval `95c99dc9b099b0ad0c3d541fca695197bbfedcbd`. Review `git diff --histogram 95c99dc..a808be0` for the 42 implementation files. The owner approved the scope in [ADR-018](../docs/02-decisions.md#p04-catalog-decisions). Phase approval is pending.
+**Initial handoff · 2026-12-21 · R01 and the catalog portion of R04 verified locally.** The [subsequent hosted checks](#p04-hosted-verification) closed the CI blocker. The implementation is `a808be079a153d778e63cffba2cf908ba3c7bf0e` on `p04-catalog`, based on the P03 approval `95c99dc9b099b0ad0c3d541fca695197bbfedcbd`. Review `git diff --histogram 95c99dc..a808be0` for the 42 implementation files. The owner approved the scope in [ADR-018](../docs/02-decisions.md#p04-catalog-decisions). Phase approval is pending.
 
 - [Flyway V4](../apps/api/src/main/resources/db/migration/V4__catalog.sql), [catalog API](../apps/api/src/main/java/com/omnexa/gawamo/CatalogRoutes.java) and the [provider catalog interface](../apps/api/src/main/java/com/omnexa/gawamo/providers/api/ProviderCatalog.java) implement category administration, active service areas, fixed and quote offering management, publication and discovery. Read-time checks protect lists, detail and derivatives. Cabuyao remains the sole seeded area. Categories and offerings start empty.
 - The operations asset service creates a separately scanned JPEG copy from pixels. Publication requires consent. Each image response rechecks resource visibility. Originals stay private. The local catalog projects zero reviews and a null average.
