@@ -29,6 +29,8 @@ The implementation uses the module-schema option in [the data model](06-data.md)
 
 **ADR-004 implementation update · 2026-12-20 · R14.** The owner authorized replacing the P00 Debian image after its failed scan. The [local build](../infra/compose/Dockerfile) retains PostgreSQL 18.7 and PostGIS 3.7.0, updates five Alpine packages and rebuilds gosu 1.20 with Go 1.27.5. The [Compose digest](../compose.yaml) also drives the integration suite. A separate volume preserves the Debian cluster. [Verification](../tracking/STATUS.md#p01-foundation-handoff) covers local emulation. Native amd64 CI remains unexecuted.
 
+**ADR-004 build correction · 2026-12-21 · R14.** The owner authorized a reproducibility fix and follow-up to [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) while retaining strict digest verification. The BusyBox upgrade adds a locked system account with a date inside the file. The [Dockerfile](../infra/compose/Dockerfile) sets only that date from the existing build epoch and checks the lock, ownership and permissions. The [Compose pin](../compose.yaml) changes with the build history. All 14 filesystem layers match the previously approved local image. Package versions, runtime privileges and the no-pull policy remain unchanged. See the [sources](13-references.md#p04-image-reproducibility) and [verification record](../tracking/STATUS.md#p04-hosted-verification).
+
 ## P03 identity decisions
 
 **ADR-017 · R02, R03, R12 · owner decision recorded 2026-12-21.** The owner explicitly approved these choices and implementation in the P03 conversation. They resolve the pre-implementation questions in [P00 review](../tracking/P00-REVIEW.md) and refine ADR-004/005/008/009. Phase acceptance remains separate.

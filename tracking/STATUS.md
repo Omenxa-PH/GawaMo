@@ -6,7 +6,7 @@
 
 **Owner approval:** P00, [P01](#p01-owner-approval) and [P02](#p02-owner-approval) approved on 2026-12-20. [P03](#p03-owner-approval) approved on 2026-12-21.
 
-The [P04 implementation and local gates](#p04-catalog-handoff) are recorded below. Hosted CI and phase approval are pending. The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
+The [P04 implementation and local gates](#p04-catalog-handoff) are recorded below. [Hosted verification](#p04-hosted-verification) failed the database image digest check. Phase approval is pending. The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
 
 ## Phase log
 | Phase | State | Commit / evidence | Owner approval |
@@ -33,8 +33,27 @@ The [primary-source log](../docs/13-references.md#p00-verification-log--2026-12-
 |---|---|---|
 | API | Corretto JDK 21.0.13.1.2, Spring Boot 4.2.1, Maven 3.10.3, Wrapper 3.3.4, managed JUnit Jupiter 6.1.3 | Used the exact approved Corretto patch in an isolated tools directory. Wrapper and backend tests passed. |
 | Web | Node 26.15.1 LTS, pnpm 12.30.1, Next.js 16.5.3, React and React DOM 19.3.1, strict TypeScript 6.0.3 | Frozen install, lint, typecheck, tests and production build passed. The isolated generator workspace pins TypeScript 5.9.3 for its ^5.x peer. |
-| Data | PostgreSQL 18.7, PostGIS 3.7.0, `btree_gist` | `gawamo-postgis@sha256:6ba2ca89eb62ddc1fe6da2133d3f9e4d11d9387cda56c1684f308881d8710e26`. Verified under amd64 emulation on arm64. Trivy found zero high or critical issues. |
+| Data | PostgreSQL 18.7, PostGIS 3.7.0, `btree_gist` | `gawamo-postgis@sha256:e698e59352b8584076261a0135097698017804e1eecca951a0b51c8a41fa6086`. [P04 image verification](#p04-hosted-verification) covers the updated build. |
 | Supporting services | Local mail catcher and private object store deferred until needed | Verify and pin required images in the phase that introduces them. |
+
+## P04 hosted verification
+
+**2026-12-21 · [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) · BLOCKED.** The owner authorized publishing snapshots with GitHub no-reply metadata, followed by an image reproducibility correction with strict digest checks. Local history remains separate. No merge, deployment or phase approval was authorized.
+
+| Local revision | Published snapshot | Identical Git tree |
+|---|---|---|
+| P03 `95c99dc` | [main · bf998a4](https://github.com/Omenxa-PH/GawaMo/commit/bf998a48b3ceed1502d2477c611acede60124524) | `2ce1e5ad19bc3af68fa81fc6ed6810c32a9facde` |
+| P04 `221ce28` | [p04-catalog · f8d554a](https://github.com/Omenxa-PH/GawaMo/commit/f8d554a5dd6a10acc9275fe1b0b04da37f0f3bdb) | `52307cb972876c3e983f47aa079eed559c97c795` |
+
+| Command or gate | Result and proof |
+|---|---|
+| `git fsck --full --strict`, `git diff --check main..p04-catalog`, `cmp local.diff public.diff`, `git push` for each new branch, `gh pr create`, `gh api` commit checks | PASS 0 each. Two snapshot commits, matching 51-file diffs, no-reply author and committer on both. |
+| [Baseline run](https://github.com/Omenxa-PH/GawaMo/actions/runs/50756409423) and [P04 run](https://github.com/Omenxa-PH/GawaMo/actions/runs/50756456996), `gh pr checks 1` | FAIL 1. The contract passed. Both `pnpm db:build` steps produced `3c64eda7…` against `6ba2ca89…`. Downstream scans, API, web and smoke checks were NOT RUN on these attempts. |
+| `docker buildx build --no-cache` with the pinned epoch, amd64 and Docker archive options from [build-db.sh](../infra/scripts/build-db.sh), `docker image save`, `python3 compare.py` | Export and comparison commands exited 0. The uncorrected fresh local digest `e4d5f1b1…` also differed from the pin. The only changed file was the day field for the new locked `klogd` account. The hosted image archive was unavailable for comparison. |
+| Two corrected no-cache exports, `python3 check-archive.py`, `docker compose config --quiet`, `pnpm db:build`, `pnpm scan:image` | PASS 0 each. Repeated digest `e698e593…`. All 14 filesystem layers match the approved local image. Only build history changed in the config. No high or critical findings. |
+| `actionlint .github/workflows/foundation.yml`, `pnpm contract:check`, `pnpm scan:identity`, `pnpm scan`, `pnpm api:verify`, `SMOKE_WEB_PORT=3173 pnpm smoke`, `pnpm db:stop` | PASS 0 each. One contract test, 12 unit and architecture tests, 13 PostgreSQL integration tests, zero failures or skips. Isolated project `gawamo-p04-ci-check` stopped. Local logs in `/private/tmp/gawamo-p04-public.3s2xEoJK` include `checks.txt`, `archive-check.log`, `api-verify.log`, `smoke.log` and `scan-image.log`. |
+
+The [ADR-004 correction](../docs/02-decisions.md#p01-implementation-record) changes the Dockerfile, Compose pin and failure diagnostics. No API, migration or package versions changed. Verify the follow-up on the hosted runner before requesting phase approval.
 
 ## P04 catalog handoff
 
@@ -64,13 +83,13 @@ Local log directory `P04=/private/tmp/gawamo-p04-check`. Used Corretto 21.0.13.1
 | `actionlint .github/workflows/foundation.yml`, `pnpm scan`, `pnpm scan:image`, `pnpm scan:identity` | PASS 0 each. Workflow lint, dependency and secret checks, pinned image scanning. `actionlint.log`, `scan-final.log`, `scan-db.log`, `scan-identity.log`. |
 | `pnpm identity:stop`, `pnpm db:stop`, project-scoped `docker ps` | PASS 0 each. Both P04 Compose projects stopped. Isolated volumes retained. `initial-identity-stop.log`, `initial-db-stop.log`, `final-identity-stop.log`, `final-db-stop.log`. |
 | `git diff --cached --check`, `git diff --check 95c99dc..HEAD` | PASS 0 each. Reviewed the implementation and gate artifacts. |
-| Hosted GitHub Actions run at the P04 revision | NOT RUN. The revision remains local. Hosted CI requires authorization to publish a review ref. |
+| Hosted GitHub Actions run at the P04 revision | See [hosted verification](#p04-hosted-verification) for the subsequent runs. |
 
 ### Resolved failures and outstanding work
 
 The first API verification exited 1 on an unsupported Jackson setting. Explicit mode validation fixed startup. The next run exited 1 when the new integration scenario exhausted the shared loopback throttle budget. Resetting independent test fixture budgets preserved the production limiter and the throttle assertions. Initial typecheck, lint and preview tests each exited 1 while adapting to the newly available public routes. The final runs passed. The first packaged catalog harness exited 1 when MFA enrollment and login reused a TOTP time step. Waiting for the next step passed. The first query plan command exited 0 but the planner scanned and sorted a large result for the combined keyset filters. The correlated query applied the index before returning the page. The successful plan is linked above.
 
-Hosted CI remains the P04 exit-gate blocker. Real trade publication requires owner-approved categories and credential eligibility. P05 owns provider scheduling and booking snapshot coverage from T04. Resume [P04 catalog](../prompts/P04-catalog.md) for hosted CI and owner review. [P05 booking](../prompts/P05-booking.md) follows explicit P04 phase approval.
+Real trade publication requires owner-approved categories and credential eligibility. P05 owns provider scheduling and booking snapshot coverage from T04. [P05 booking](../prompts/P05-booking.md) follows successful [P04 verification](#p04-hosted-verification) and explicit P04 phase approval.
 
 ## P03 owner approval
 

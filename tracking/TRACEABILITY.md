@@ -25,7 +25,7 @@ For each actual test record exact file and test case name, result, command, comm
 
 ## P04 catalog evidence
 
-Local verification on 2026-12-21 at `a808be079a153d778e63cffba2cf908ba3c7bf0e`. See the [handoff and exact commands](STATUS.md#p04-catalog-handoff). Hosted CI is pending.
+Local verification on 2026-12-21 at `a808be079a153d778e63cffba2cf908ba3c7bf0e`. See the [handoff and exact commands](STATUS.md#p04-catalog-handoff). The [hosted verification record](STATUS.md#p04-hosted-verification) maps the preserved revisions to the public snapshots.
 
 | Case | Executed evidence | Result |
 |---|---|---|
@@ -33,7 +33,7 @@ Local verification on 2026-12-21 at `a808be079a153d778e63cffba2cf908ba3c7bf0e`. 
 | T04 · R04 | Same integration scenario | PASS for P04. Rejects invalid fixed centavos, invalid durations, quote fixed amounts and pending providers. Covers draft deletion, publish, unpublish and immediate suspension. Booking snapshot and scheduling belong to P05. |
 | T16 · R01, R04 | Same integration scenario with [wire contract checks](../apps/api/src/test/java/com/omnexa/gawamo/IdentityContract.java) | PASS. Checks role, MFA, ownership, stale versions, unexpected fields, inactive categories/areas and disabled accounts. An unconsented or hidden image returns 404. The consented copy is resized and omits the synthetic metadata marker. Original bytes remain available to their owner. |
 | T18/T19 partial · R13 | Packaged catalog browser check and [baseline preview](../apps/web/tests/design.mjs) | PASS for exercised views and interactions. Five widths across seven catalog screens, empty state and filter/history checks. [Public captures](p04/public-mobile-tablet.jpg), [provider and Operations captures](p04/management-mobile-tablet.jpg). |
-| T20 partial · R14 | [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java) · `validatesFreshMigrationAndRepeatRun`, [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) · `upgradeSessionCsrfTokensThrottleAndRevocation`, [smoke](../infra/scripts/smoke.mjs), [query evidence](p04/query-results.txt) | PASS locally. Fresh, upgrade and repeat migration, packaged smoke and index selection. Hosted CI and staging release verification remain open. |
+| T20 partial · R14 | [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java) · `validatesFreshMigrationAndRepeatRun`, [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) · `upgradeSessionCsrfTokensThrottleAndRevocation`, [smoke](../infra/scripts/smoke.mjs), [query evidence](p04/query-results.txt) | PASS locally. Fresh, upgrade and repeat migration, packaged smoke and index selection. [First PR run](https://github.com/Omenxa-PH/GawaMo/actions/runs/50756456996) failed image verification. Two clean local builds of the correction matched and passed the strict pin and scan. Hosted recheck and staging remain open. |
 
 ## P03 identity evidence
 

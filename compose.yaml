@@ -1,7 +1,7 @@
 name: gawamo
 services:
   db:
-    image: gawamo-postgis@sha256:6ba2ca89eb62ddc1fe6da2133d3f9e4d11d9387cda56c1684f308881d8710e26
+    image: gawamo-postgis@sha256:e698e59352b8584076261a0135097698017804e1eecca951a0b51c8a41fa6086
     pull_policy: never
     platform: linux/amd64
     environment:

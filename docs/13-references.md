@@ -30,6 +30,13 @@ Checked on 2026-12-20 against the resolved artifacts and [local gate](../trackin
 - The [gosu 1.20 source archive](https://codeload.github.com/tianon/gosu/tar.gz/refs/tags/1.20) matched the SHA-256 in the [Dockerfile](../infra/compose/Dockerfile). Keep upstream module checksums and CGO disabled. The original binary reported Go 1.24.6. The replacement reported [Go 1.27.5](https://go.dev/dl/?mode=json) and dropped privileges to postgres. [Builder image index](https://hub.docker.com/v2/repositories/library/golang/tags/1.27.5-alpine3.24) · [Dockerfile checksum validation](https://docs.docker.com/reference/dockerfile/#add---checksum)
 - [BuildKit 0.27.1](https://github.com/moby/buildkit/blob/v0.27.1/docs/build-repro.md) uses a fixed source epoch and export-time layer timestamp rewriting. Export a Docker archive before loading it. With the [containerd image store](https://docs.docker.com/engine/storage/containerd/), Docker 29.2.1 exposes the manifest digest used by the [verification script](../infra/scripts/build-db.sh). CI selects [Docker 29.2.1](https://download.docker.com/linux/static/stable/x86_64/) through [setup-docker-action 5.8.0](https://github.com/docker/setup-docker-action/tree/73d4724fbf5a35e09681793722cf06186c27f833) and exports the daemon socket for Testcontainers.
 
+## P04 image reproducibility
+
+Checked on 2026-12-21 for the P04 hosted build.
+
+- [Alpine 3.24 BusyBox post-upgrade script](https://raw.githubusercontent.com/alpinelinux/aports/3.24-stable/main/busybox/busybox.post-upgrade) creates the non-login `klogd` account. The pinned upgrade from 1.37.0-r31 to 1.37.0-r35 wrote the build day into the third field of its shadow entry. Compared local image exports from two UTC dates.
+- [BuildKit 0.27.1 reproducibility guide](https://raw.githubusercontent.com/moby/buildkit/v0.27.1/docs/build-repro.md) describes `SOURCE_DATE_EPOCH` and exporter timestamp rewriting. File contents need separate handling. The [database build](../infra/scripts/build-db.sh) supplies epoch `1797724800`, which gives day `20807` for that entry.
+
 ## P00 verification log · 2026-12-20
 
 All rows were checked on the date above. The [approved pins](../tracking/STATUS.md#approved-pins) for ADR-003 and ADR-004 use published release and declared range evidence. Dependency resolution, lockfile, image runtime and vulnerability scan checks belong to P01. See the [decision review](../tracking/P00-REVIEW.md).
