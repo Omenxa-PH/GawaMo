@@ -1,0 +1,16 @@
+PostgreSQL 18.7 with 30,000 temporary synthetic offers.
+Selected lines from EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY OFF, TIMING OFF).
+
+INSERT 0 30000
+Keyset page with area, category and price mode
+ Limit (actual rows=21.00 loops=1)
+         ->  Index Scan using offerings_public_price_page on offerings o (actual rows=21.00 loops=1)
+               Index Cond: ((price_mode = 'FIXED'::text) AND (ROW(created_at, id) < ROW((statement_timestamp() - '00:05:00'::interval), 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
+Text search with published visibility
+ Limit (actual rows=6.00 loops=1)
+                     Recheck Cond: ((search_document @@ '''rarefixture'''::tsquery) AND (status = 'PUBLISHED'::text))
+                     ->  Bitmap Index Scan on offerings_public_search (actual rows=6.00 loops=1)
+                           Index Cond: (search_document @@ '''rarefixture'''::tsquery)
+ROLLBACK
+ remaining_scale_fixtures
+Remaining scale fixtures after rollback = 0

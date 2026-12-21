@@ -14,7 +14,8 @@ docker buildx build --platform linux/amd64 --provenance=false \
 docker load --input "$archive"
 actual=$(docker image inspect --format '{{.Id}}' gawamo-postgis:18.7-3.7.0)
 if [ "gawamo-postgis@$actual" != "$expected" ]; then
-    echo "Expected $expected, got gawamo-postgis@$actual. Check BuildKit and the containerd image store." >&2
+    echo "Expected $expected, got gawamo-postgis@$actual." >&2
+    docker image inspect --format 'Built layers: {{json .RootFS.Layers}}' "$actual" >&2
     exit 1
 fi
 docker image inspect --format 'Verified {{.Id}}' "$expected"

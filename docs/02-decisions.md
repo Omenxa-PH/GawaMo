@@ -21,12 +21,15 @@ The owner approved the P00 baseline on 2026-12-20. The [approval record](../trac
 | ADR-015 | DEFERRED | Native OIDC/PKCE and online PSP | P12/P11 require separate provider capabilities, security decisions and approvals |
 | ADR-016 | APPROVED | Use Spring Boot 4.2.1 managed JUnit Jupiter 6.1.3 for the backend suite | Aligns the test stack with the Boot BOM and retains the [test layers and thresholds](11-testing.md#tools-and-test-layers). |
 | ADR-017 | APPROVED | [Local identity, verification and privacy scope](#p03-identity-decisions) | Exercise R02, R03 and R12 without real documents, trade credentials or external delivery. |
+| ADR-018 | APPROVED | [Local synthetic catalog, price cap, draft deletion and photo consent](#p04-catalog-decisions) | Exercise R01 and the catalog portion of R04 with the same synthetic-only approval scope. |
 
 ## P01 implementation record
 
 The implementation uses the module-schema option in [the data model](06-data.md), ArchUnit 1.5.1 for dependency checks and the approved direct Next lint plugin trial. Redocly 2.97.0 lints the public contract. openapi-typescript 7.13.0 emits declarations in a separate tooling workspace with its required TypeScript 5 peer. See [P01 sources](13-references.md#p01-tooling-verification) and [gate evidence](../tracking/STATUS.md#p01-foundation-handoff).
 
 **ADR-004 implementation update · 2026-12-20 · R14.** The owner authorized replacing the P00 Debian image after its failed scan. The [local build](../infra/compose/Dockerfile) retains PostgreSQL 18.7 and PostGIS 3.7.0, updates five Alpine packages and rebuilds gosu 1.20 with Go 1.27.5. The [Compose digest](../compose.yaml) also drives the integration suite. A separate volume preserves the Debian cluster. [Verification](../tracking/STATUS.md#p01-foundation-handoff) covers local emulation. Native amd64 CI remains unexecuted.
+
+**ADR-004 build correction · 2026-12-21 · R14.** The owner authorized a reproducibility fix and follow-up to [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) while retaining strict digest verification. The BusyBox upgrade adds a locked system account with a date inside the file. The [PostGIS](../infra/compose/Dockerfile) and [ClamAV](../infra/compose/Scanner.Dockerfile) builds set only that date from the build epoch and check the lock, ownership and permissions. All three builds use temporary mounts for emulator caches. [PostGIS](../compose.yaml) and [private service](../infra/compose/identity.yaml) digests reflect the reproducible outputs. Package versions, runtime privileges and the no-pull policy remain unchanged. See the [sources](13-references.md#p04-image-reproducibility) and [verification record](../tracking/STATUS.md#p04-hosted-verification).
 
 ## P03 identity decisions
 
@@ -38,6 +41,15 @@ The implementation uses the module-schema option in [the data model](06-data.md)
 - Capture `DEACTIVATION` separately from deletion. Staff review precedes disablement. Revoke sessions on disable and preserve open jobs, holds and required records. Staff workflow belongs to P09.
 
 [Local guide and risks](P03-identity.md) · [Data](06-data.md) · [Domain](07-domain.md) · [API](08-api.md) · [Evidence](../tracking/STATUS.md#p03-identity-handoff)
+
+## P04 catalog decisions
+
+**ADR-018 · R01, R04 · owner decision recorded 2026-12-21.** The owner selected “Approve the proposed P04 contract.” This decision authorizes implementation. Phase acceptance remains separate.
+
+- The sole seeded area remains Cabuyao citywide. The category catalog starts empty. MFA-elevated Operations staff can activate synthetic test categories in local and test environments with a loopback web origin. A category with a credential rule cannot have public offerings until credential eligibility is implemented. Real publication requires owner approval of categories and their credential rules.
+- A fixed offering has a maximum price of 10,000,000 PHP centavos. A quote-mode offering has no fixed price. The eventual quote amount ceiling belongs to P05.
+- Providers may delete their own never-published drafts using an expected version. An offering that has been published can be unpublished and retained. Category deactivation preserves references.
+- An owner explicitly consents to publication of each image. The server may serve the scanned, resized, metadata-stripped copy through an eligible public profile or offering. Private originals and verification evidence remain private. Owners may withdraw consent.
 
 ## Decisions reserved for later gates
 - Service area expansion and publishable categories. Define real provider eligibility and credential checks per category before enabling trade.

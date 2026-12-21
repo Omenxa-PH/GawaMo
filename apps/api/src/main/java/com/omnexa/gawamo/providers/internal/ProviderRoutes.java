@@ -16,7 +16,7 @@ import static com.omnexa.gawamo.shared.web.Failure.version;
 @RequestMapping("/api/v1/providers/me")
 class ProviderRoutes {
     record Create(String publicName,String bio,List<UUID> areaIds) {}
-    record Edit(String publicName,String bio,List<UUID> areaIds,UUID profileAssetId,Long expectedVersion) {}
+    record Edit(String publicName,String bio,List<UUID> areaIds,UUID profileAssetId,Boolean profileImageConsent,Long expectedVersion) {}
     record Draft(List<Evidence> documents) {}
     record EditDraft(List<Evidence> documents,Long expectedVersion) {}
     record Submit(Long expectedVersion) {}
@@ -39,7 +39,7 @@ class ProviderRoutes {
     @ResponseStatus(HttpStatus.CREATED)
     public OwnerProvider create(@RequestBody Create input) {
         UUID user=access.require("CUSTOMER").id();
-        profiles.save(user,null,input.publicName(),input.bio(),input.areaIds(),null);
+        profiles.save(user,null,input.publicName(),input.bio(),input.areaIds(),null,null);
         access.grantProvider(user);
         return profiles.view(profiles.own(user,false));
     }
@@ -51,7 +51,7 @@ class ProviderRoutes {
     public OwnerProvider edit(@RequestBody Edit input) {
         var p=profiles.own(owner(),true);
         version(input.expectedVersion(),p.version());
-        profiles.save(p.user(),p,input.publicName(),input.bio(),input.areaIds(),input.profileAssetId());
+        profiles.save(p.user(),p,input.publicName(),input.bio(),input.areaIds(),input.profileAssetId(),input.profileImageConsent());
         return profiles.view(profiles.own(p.user(),false));
     }
 

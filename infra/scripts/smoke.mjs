@@ -38,11 +38,15 @@ try {
     "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(webPort),
   ], { cwd: "apps/web", stdio: "inherit" }));
 
+  await waitFor(root + ":8081/actuator/health/readiness");
   const page = await waitFor(root + ":" + webPort + "/");
   const html = await page.text();
   assert.match(html, />GawaMo<\/span>/);
-  assert.match(html, /<h1>Home services <br\s*\/?>in Cabuyao<\/h1>/);
-  assert.doesNotMatch(html, /<(button|form)\b/);
+  assert.match(html, /<h1>Home services in Cabuyao<\/h1>/);
+  assert.match(html, /action="\/services"/);
+  const catalog = await waitFor(root + ":" + webPort + "/api/v1/offerings?limit=1");
+  assert.match(catalog.headers.get("cache-control"), /no-store/);
+  assert.ok(Array.isArray((await catalog.json()).items));
   const account = await waitFor(root + ":" + webPort + "/account");
   assert.match(account.headers.get("cache-control"), /no-store/);
   const csrf = await waitFor(root + ":" + webPort + "/api/v1/auth/csrf");
@@ -64,6 +68,7 @@ try {
     `SELECT EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '1' AND success)
        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '2' AND success)
        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '3' AND success)
+       AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '4' AND success)
        AND EXISTS (SELECT FROM pg_extension WHERE extname = 'btree_gist'
                    AND pg_get_userbyid(extowner) = 'gawamo_migration')
        AND postgis_lib_version() = '3.7.0'

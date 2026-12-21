@@ -78,19 +78,19 @@ async function interactions() {
   const focused = selector => page.locator(selector + ":focus").waitFor({ state: "attached" });
   await key("Tab");
   await focused(".skip");
-  await key("Tab");
-  await focused('a[href="/login"]');
-  await key("Shift+Tab");
-  await focused(".skip");
   await key("Enter");
   await focused("main");
   await key("Tab");
-  await focused("a.button");
+  // The standalone preview has no API. Exercise the recovery link in that state.
+  if (await page.locator("#q").count()) {
+    await focused("#q");
+    await page.locator("#q").fill("cleaning");
+  } else {
+    await focused('main a[href="/services"]');
+  }
   await key("Enter");
-  await focused("#pilot");
-  await key("Tab");
-  await key("Space");
-  await page.locator("details[open] p").waitFor();
+  await page.waitForURL(url => url.pathname === "/services");
+  await page.getByRole("heading", { name: "Find services" }).waitFor();
   await load(preview + "/services");
   const filters = page.getByRole("button", { name: "Filters" });
   await filters.focus();
@@ -140,7 +140,7 @@ async function interactions() {
   await load(preview + "/states");
   await page.getByText("Try again").click();
   await page.getByText("Example list restored.").waitFor();
-  console.log("PASS keyboard, disclosures, filters, history, conflict, menu, queue and retry");
+  console.log("PASS keyboard, catalog navigation, filters, history, conflict, menu, queue and retry");
 }
 
 const server = await createServer({ server: { port: previewPort }, root: "tests/preview", configFile: "tests/preview/vite.config.mts" });
@@ -154,7 +154,7 @@ try {
   probes.delete("/");
   for (const route of probes) {
     const response = await fetch(production + route);
-    const implemented = ["/login", "/admin", "/provider", "/admin/verifications", "/admin/verifications/A"];
+    const implemented = ["/login", "/services", "/admin", "/provider", "/admin/verifications", "/admin/verifications/A"];
     assert.equal(response.status, implemented.includes(route) ? 200 : 404, route);
     assert.doesNotMatch(await response.text(), /Design preview|Studio A|Application A/);
   }

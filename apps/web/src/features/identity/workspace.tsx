@@ -8,6 +8,7 @@ import { get, Problem, write, type Role, type Schema } from "../../lib/api";
 import { fields, Panel, SignOut, useAction, useLoad, value } from "./common";
 import { Account, Addresses } from "./account";
 import { Application, Profile, ProviderHome } from "./provider";
+import { CategoryManager, OfferingManager } from "../catalog/management";
 import { AdminHome, ProviderQueue, Reviews } from "./admin";
 
 type Destination = Parameters<typeof Shell>[0]["links"][number];
@@ -21,7 +22,8 @@ export function linksFor(roles: Role[]) {
     else links.push({ label: "Apply", href: "/provider/apply", icon: "list" });
   }
   if (roles.includes("ADMIN_VERIFIER")) links.push({ label: "Verification", href: "/admin/verifications", icon: "check" });
-  if (roles.includes("ADMIN_OPS")) links.push({ label: "Providers", href: "/admin/providers", icon: "user" });
+  if (roles.includes("ADMIN_OPS")) links.push({ label: "Providers", href: "/admin/providers", icon: "user" },
+    { label: "Categories", href: "/admin/categories", icon: "list" });
   return links;
 }
 
@@ -53,8 +55,10 @@ function content(path: string, actor: Schema["Actor"], id?: string): ReactNode {
     case "/account": return <Account actor={actor} />;
     case "/account/addresses": return <Addresses />;
     case "/provider": return <ProviderHome />;
+    case "/provider/offerings": return <OfferingManager />;
     case "/provider/profile": return <Profile />;
     case "/provider/apply": return actor.roles.includes("PROVIDER") ? <Application /> : <Profile create />;
+    case "/admin/categories": return <CategoryManager />;
     case "/admin": return <AdminHome actor={actor} />;
     default: return path.startsWith("/admin/verifications") ? <Reviews id={id} /> : <ProviderQueue id={id} />;
   }
@@ -68,7 +72,7 @@ export function Workspace({ id }: { id?: string }) {
     const actor = await get("/me", { signal });
     if (!actor.emailVerified) return { actor, unverified: true };
     const role: Role = path.startsWith("/admin/verifications") ? "ADMIN_VERIFIER" :
-      path.startsWith("/admin/providers") ? "ADMIN_OPS" :
+      (path.startsWith("/admin/providers") || path === "/admin/categories") ? "ADMIN_OPS" :
       staff ? actor.roles.includes("ADMIN_VERIFIER") ? "ADMIN_VERIFIER" : "ADMIN_OPS" :
       provider && path !== "/provider/apply" ? "PROVIDER" : "CUSTOMER";
     if (!actor.roles.includes(role)) return { actor, denied: true };
@@ -98,6 +102,7 @@ export function Workspace({ id }: { id?: string }) {
   if (mfa) return <Mfa />;
   const links = linksFor(actor.roles);
   if (provider && actor.roles.includes("PROVIDER")) links.push(
+    { label: "Offerings", href: "/provider/offerings", icon: "list" },
     { label: "Profile", href: "/provider/profile", icon: "user" },
     { label: "Application", href: "/provider/apply", icon: "check" });
   if (staff) links.unshift({ label: "Overview", href: "/admin", icon: "list" });

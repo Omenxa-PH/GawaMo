@@ -4,15 +4,10 @@ import type { ReactNode } from "react";
 import { Area } from "../layout/brand";
 import { Icon } from "./icon";
 
-const pesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+export { php } from "../../lib/money";
 const localTime = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit", hour12: true,
 });
-
-export function php(centavos: number) {
-  if (!Number.isSafeInteger(centavos)) throw new RangeError("Expected integer centavos");
-  return pesos.format(centavos / 100);
-}
 
 export function ManilaTime({ instant }: { instant: string }) {
   return <time dateTime={instant}>{localTime.format(new Date(instant))}</time>;

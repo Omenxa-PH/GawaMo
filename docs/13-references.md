@@ -30,6 +30,15 @@ Checked on 2026-12-20 against the resolved artifacts and [local gate](../trackin
 - The [gosu 1.20 source archive](https://codeload.github.com/tianon/gosu/tar.gz/refs/tags/1.20) matched the SHA-256 in the [Dockerfile](../infra/compose/Dockerfile). Keep upstream module checksums and CGO disabled. The original binary reported Go 1.24.6. The replacement reported [Go 1.27.5](https://go.dev/dl/?mode=json) and dropped privileges to postgres. [Builder image index](https://hub.docker.com/v2/repositories/library/golang/tags/1.27.5-alpine3.24) · [Dockerfile checksum validation](https://docs.docker.com/reference/dockerfile/#add---checksum)
 - [BuildKit 0.27.1](https://github.com/moby/buildkit/blob/v0.27.1/docs/build-repro.md) uses a fixed source epoch and export-time layer timestamp rewriting. Export a Docker archive before loading it. With the [containerd image store](https://docs.docker.com/engine/storage/containerd/), Docker 29.2.1 exposes the manifest digest used by the [verification script](../infra/scripts/build-db.sh). CI selects [Docker 29.2.1](https://download.docker.com/linux/static/stable/x86_64/) through [setup-docker-action 5.8.0](https://github.com/docker/setup-docker-action/tree/73d4724fbf5a35e09681793722cf06186c27f833) and exports the daemon socket for Testcontainers.
 
+## P04 image reproducibility
+
+Checked on 2026-12-21 for the P04 hosted build.
+
+- [Alpine 3.24 BusyBox post-upgrade script](https://raw.githubusercontent.com/alpinelinux/aports/3.24-stable/main/busybox/busybox.post-upgrade) creates the non-login `klogd` account. The pinned upgrade from 1.37.0-r31 to 1.37.0-r35 wrote the build day into the third field of its shadow entry. Compared local image exports from two UTC dates.
+- [BuildKit 0.27.1 reproducibility guide](https://raw.githubusercontent.com/moby/buildkit/v0.27.1/docs/build-repro.md) describes `SOURCE_DATE_EPOCH` and exporter timestamp rewriting. File contents need separate handling. The [database build](../infra/scripts/build-db.sh) supplies epoch `1797724800`, which gives day `20807` for that entry.
+- [Alpine 3.25 BusyBox post-upgrade script](https://raw.githubusercontent.com/alpinelinux/aports/3.25-stable/main/busybox/busybox.post-upgrade) adds the same account in the scanner build with BusyBox 1.38.0-r13. The [identity build](../infra/scripts/build-identity.sh) uses the same epoch.
+- [BuildKit 0.27.1 temporary mounts](https://github.com/moby/buildkit/blob/v0.27.1/frontend/dockerfile/docs/reference.md#run---mounttypetmpfs) keep the build command's cache writes out of exported layers. Compared two clean exports of each local image and the native PostGIS layer IDs from the [hosted check](https://github.com/Omenxa-PH/GawaMo/actions/runs/50757703388).
+
 ## P00 verification log · 2026-12-20
 
 All rows were checked on the date above. The [approved pins](../tracking/STATUS.md#approved-pins) for ADR-003 and ADR-004 use published release and declared range evidence. Dependency resolution, lockfile, image runtime and vulnerability scan checks belong to P01. See the [decision review](../tracking/P00-REVIEW.md).
@@ -101,3 +110,10 @@ Verified against the packaged JAR and [pinned local services](../infra/compose/i
 | ClamAV 1.5.5 Alpine | [Image metadata](https://hub.docker.com/v2/repositories/clamav/clamav/tags/1.5.5), [image instructions](https://raw.githubusercontent.com/Cisco-Talos/clamav-docker/main/clamav/README-alpine.md) and [clamd protocol](https://raw.githubusercontent.com/Cisco-Talos/clamav-documentation/main/src/manual/Usage/ClamdProtocol.md) | Isolated local tests use bundled definitions. Send NUL-terminated zINSTREAM, network-order lengths and a zero-length terminator. Only a complete, exact clean response releases data. |
 | Alpine amd64 packages | [v3.24 main](https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/) and [v3.25 main](https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/) | Pin busybox, busybox-binsh and ssl_client to 1.37.0-r35 for objects and 1.38.0-r13 for scanner. Verify final local image digests and rerun vulnerability checks. |
 | Next.js 16.5.3 | [Rewrite configuration](https://nextjs.org/docs/app/api-reference/config/next-config-js/rewrites) | Route only /api/v1 to the configured API. Packaged browser checks verify same-origin cookies and no-store headers. |
+
+
+## P04 catalog reference check · 2026-12-21
+
+- PostgreSQL 18.7 text search indexes require an explicit text configuration for the indexed expression. P04 uses a generated vector and `simple` for both the index source and the text query. [PostgreSQL 18 text search tables and indexes](https://www.postgresql.org/docs/18/textsearch-tables.html).
+- PostgreSQL 18.7 B-tree indexes can satisfy ordered limited results, subject to the planner and data distribution. P04 uses a creation time and UUID keyset and a separate GIN path for text matching. [PostgreSQL 18 indexes and ORDER BY](https://www.postgresql.org/docs/18/indexes-ordering.html).
+- Java 21 Image I/O writes a new JPEG from decoded pixels. P04 resizes into a new RGB image and passes no metadata from the source. [Java SE 21 ImageWriter](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/imageio/ImageWriter.html).

@@ -1,0 +1,19 @@
+.catalog-hero .intro, .catalog-hero form { width: 100%; }
+.catalog-main { padding-block: var(--s6); }
+.catalog-search, .catalog-detail, .catalog-list, .catalog-categories { display: grid; gap: var(--s4); }
+.catalog-search, .catalog-detail { align-items: start; }
+.catalog-card { align-content: start; }
+.catalog-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--card); }
+.catalog-avatar { object-fit: cover; border-radius: var(--card); }
+.catalog-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; list-style: none; }
+.catalog-categories a { display: block; min-height: 44px; }
+.catalog-main .panel, .catalog-search .panel { min-width: 0; }
+@media (min-width: 768px) {
+  .catalog-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-categories { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .catalog-search { grid-template-columns: 240px minmax(0, 1fr); gap: var(--s5); }
+  .catalog-detail { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
+  .catalog-categories { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

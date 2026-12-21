@@ -1,17 +1,27 @@
 import type { paths } from "@gawamo/api-client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, expectTypeOf, test } from "vitest";
+import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import Home from "../app/page";
 
-test("the web baseline identifies GawaMo without booking actions", () => {
-  const html = renderToStaticMarkup(<Home />);
+afterEach(() => vi.unstubAllGlobals());
+
+test("home renders current catalog empty states and links to discovery", async () => {
+  const paths: string[] = [];
+  vi.stubGlobal("fetch", async (url: URL) => {
+    paths.push(url.pathname);
+    const items = url.pathname.endsWith("/areas") ?
+      [{ id: "pilot", slug: "cabuyao-laguna", label: "Cabuyao", municipality: "Cabuyao", province: "Laguna" }] : [];
+    return Response.json({ items, nextCursor: null });
+  });
+  const html = renderToStaticMarkup(await Home());
+  expect(paths.sort()).toEqual(["/api/v1/areas", "/api/v1/categories", "/api/v1/offerings"]);
   expect(html).toContain(">GawaMo</span>");
-  expect(html).toContain("<h1>Home services <br/>in Cabuyao</h1>");
-  expect(html).toContain("Bookings aren’t open yet.");
-  expect([...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(match => match[1]))
-    .toEqual(["#content", "/login", "#pilot"]);
-  expect(html).not.toMatch(/preview|provider\/|admin\/|requests\//);
-  expect(html).not.toMatch(/<(button|form)\b/);
+  expect(html).toContain("Home services in Cabuyao");
+  expect(html).toContain("Cabuyao, Laguna");
+  expect(html).toContain("No active categories yet");
+  expect(html).toContain("No services found");
+  expect(html).toContain('action="/services"');
+  expect(html).not.toMatch(/href="\/(book|requests|preview|admin)\//);
 });
 
 test("the generated public client has no internal health operations", () => {

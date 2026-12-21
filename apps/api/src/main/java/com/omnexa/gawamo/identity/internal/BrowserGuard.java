@@ -38,6 +38,8 @@ class BrowserGuard implements WebMvcConfigurer, HandlerInterceptor {
             if (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/assets"))
                 throttle.hit(bootstrap ? "bootstrap" : path.equals("/api/v1/assets") ? "upload-ip" : "auth-ip",req.getRemoteAddr(),bootstrap ? 120 : 60);
         }
+        if (safe && path.equals("/api/v1/offerings") && req.getParameter("q")!=null)
+            throttle.hit("catalog-search",req.getRemoteAddr(),600);
         if (!safe) {
             sessions.csrf(req.getHeader("X-CSRF-Token"));
             if ((path.endsWith("/logout") || path.endsWith("/challenge") || req.getMethod().equals("DELETE"))
