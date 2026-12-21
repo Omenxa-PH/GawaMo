@@ -154,7 +154,8 @@ try {
   probes.delete("/");
   for (const route of probes) {
     const response = await fetch(production + route);
-    const implemented = ["/login", "/services", "/admin", "/provider", "/admin/verifications", "/admin/verifications/A"];
+    const implemented = ["/book/sample", "/book/sample?conflict", "/requests/sample", "/provider/requests",
+      "/provider/calendar", "/login", "/services", "/admin", "/provider", "/admin/verifications", "/admin/verifications/A"];
     assert.equal(response.status, implemented.includes(route) ? 200 : 404, route);
     assert.doesNotMatch(await response.text(), /Design preview|Studio A|Application A/);
   }

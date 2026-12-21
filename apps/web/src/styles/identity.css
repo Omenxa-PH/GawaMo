@@ -13,6 +13,11 @@
 .workspace .entry:last-of-type { padding-bottom: 0; }
 .workspace .field input[type="file"] { font-size: var(--small); }
 .workspace .notice { overflow-wrap: anywhere; }
+.workspace .quote-grid { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.workspace .quote-price { color: var(--brand); font-size: 1.5rem; }
+.workspace .panel, .workspace .entry { min-width: 0; overflow-wrap: anywhere; }
+.workspace fieldset.entry .row .field { flex: 1 1 7rem; min-width: 0; }
+.workspace fieldset.entry .row:has(.field) { align-items: end; }
 .workspace input[type="file"]::file-selector-button { font: inherit; padding: 4px 8px; }
 @media (min-width: 768px) {
   .account-card .panel { padding: var(--s6); }

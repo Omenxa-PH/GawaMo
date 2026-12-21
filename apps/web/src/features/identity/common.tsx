@@ -15,6 +15,17 @@ export function Panel({ children }: { children: ReactNode }) {
 }
 
 export function value(form: FormData, name: string) { return String(form.get(name) ?? ""); }
+export function bookingDestination(path: string | null) {
+  if (!path) return null;
+  const id = "[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}";
+  return new RegExp(`^/(?:book/${id}|requests/new(?:\\?categoryId=${id})?)$`).test(path) ? path : null;
+}
+
+function LoginLink() {
+  const destination = bookingDestination(location.pathname + location.search);
+  return <a href={destination ? "/login?next=" + encodeURIComponent(destination) : "/login"}>Log in</a>;
+}
+
 export function fields(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
   return new FormData(event.currentTarget);
@@ -47,7 +58,7 @@ export function useAction() {
   }
 
   const feedback = error ? <Feedback tone="danger">{explain(error)}
-    {error instanceof Problem && error.status === 401 && <> <a href="/login">Log in</a></>}
+    {error instanceof Problem && error.status === 401 && <> <LoginLink /></>}
     {error instanceof Problem && error.status === 409 && <> <a href="">Reload</a></>}
   </Feedback> : message ? <Feedback tone="success">{message}</Feedback> : null;
   return { run, busy, error, feedback };
@@ -69,7 +80,7 @@ export function useLoad<T>(loader: (signal: AbortSignal) => Promise<T>, key = ""
   const reload = () => setRevision(n => n + 1);
   const current = state?.id === id ? state : undefined;
   const fallback = current?.error ? <Feedback tone="danger">{explain(current.error)}{" "}
-    {current.error instanceof Problem && current.error.status === 401 ? <a href="/login">Log in</a> :
+    {current.error instanceof Problem && current.error.status === 401 ? <LoginLink /> :
       <Button variant="secondary" onClick={reload}>Try again</Button>}</Feedback> : <Skeleton label="Loading…" />;
   return { data: current?.data, error: current?.error, fallback, reload };
 }

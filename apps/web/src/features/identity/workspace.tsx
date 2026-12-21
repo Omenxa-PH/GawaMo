@@ -11,13 +11,19 @@ import { Application, Profile, ProviderHome } from "./provider";
 import { CategoryManager, OfferingManager } from "../catalog/management";
 import { AdminHome, ProviderQueue, Reviews } from "./admin";
 
+import { BookingDetail, BookingList, BookService } from "../booking/bookings";
+import { JobDetail, JobList, NewRequest, ProviderQueue as JobQueue } from "../booking/requests";
+import { Calendar } from "../booking/calendar";
+
 type Destination = Parameters<typeof Shell>[0]["links"][number];
 
 export function linksFor(roles: Role[]) {
   const links: Destination[] = [];
   if (roles.includes("CUSTOMER")) {
     links.push({ label: "Account", href: "/account", icon: "user" },
-      { label: "Addresses", href: "/account/addresses", icon: "pin" });
+      { label: "Addresses", href: "/account/addresses", icon: "pin" },
+      { label: "Bookings", href: "/bookings", icon: "calendar" },
+      { label: "Requests", href: "/requests", icon: "list" });
     if (roles.includes("PROVIDER")) links.push({ label: "Provider", href: "/provider", icon: "list" });
     else links.push({ label: "Apply", href: "/provider/apply", icon: "list" });
   }
@@ -51,7 +57,16 @@ function Mfa() {
 }
 
 function content(path: string, actor: Schema["Actor"], id?: string): ReactNode {
+  if (id && path.startsWith("/book/")) return <BookService id={id} />;
+  if (id && path.includes("/bookings/")) return <BookingDetail id={id} provider={path.startsWith("/provider/")} />;
+  if (id && path.includes("/requests/")) return <JobDetail id={id} provider={path.startsWith("/provider/")} />;
   switch (path) {
+    case "/bookings": return <BookingList />;
+    case "/requests": return <JobList />;
+    case "/requests/new": return <NewRequest />;
+    case "/provider/bookings": return <BookingList provider />;
+    case "/provider/calendar": return <Calendar />;
+    case "/provider/requests": return <JobQueue />;
     case "/account": return <Account actor={actor} />;
     case "/account/addresses": return <Addresses />;
     case "/provider": return <ProviderHome />;
@@ -102,6 +117,9 @@ export function Workspace({ id }: { id?: string }) {
   if (mfa) return <Mfa />;
   const links = linksFor(actor.roles);
   if (provider && actor.roles.includes("PROVIDER")) links.push(
+    { label: "Job queue", href: "/provider/requests", icon: "list" },
+    { label: "Schedule", href: "/provider/calendar", icon: "calendar" },
+    { label: "Provider bookings", href: "/provider/bookings", icon: "clock" },
     { label: "Offerings", href: "/provider/offerings", icon: "list" },
     { label: "Profile", href: "/provider/profile", icon: "user" },
     { label: "Application", href: "/provider/apply", icon: "check" });

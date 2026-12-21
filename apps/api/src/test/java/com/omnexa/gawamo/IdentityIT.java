@@ -39,13 +39,15 @@ import static org.assertj.core.api.Assertions.*;
 
 @Testcontainers
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
-        "APP_ENV=test","APP_PUBLIC_BASE_URL=http://localhost","management.server.port=0","APP_SESSION_COOKIE_SECURE=false"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT,properties={
+        "server.port=${booking.browser.port:0}","app.booking.worker-enabled=false","APP_ENV=test",
+        "APP_PUBLIC_BASE_URL="+IdentityIT.ORIGIN,"management.server.port=0","APP_SESSION_COOKIE_SECURE=false"})
 class IdentityIT {
+    static final String ORIGIN="http://127.0.0.1:3175";
     private static final String RUNTIME=Secrets.token(), MIGRATION=Secrets.token(), STORE=Secrets.token();
     private static final String MFA_KEY=Base64.getEncoder().encodeToString(Secrets.random(32));
     private static final String MAIL_KEY=Base64.getEncoder().encodeToString(Secrets.random(32));
-    private static final String AREA="9df84037-c0da-47f2-b369-f1280eaa142e";
+    static final String AREA="9df84037-c0da-47f2-b369-f1280eaa142e";
     private static final String PASSWORD=Secrets.token();
 
     private static String image(String service) {
@@ -73,6 +75,9 @@ class IdentityIT {
         var v3=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
                 .defaultSchema("foundation").target("3").load();
         assertThat(v3.migrate().migrationsExecuted).isEqualTo(2);
+        var v4=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+                .defaultSchema("foundation").target("4").load();
+        assertThat(v4.migrate().migrationsExecuted).isEqualTo(1);
         p.add("APP_DB_URL",postgres::getJdbcUrl);
         p.add("APP_DB_USER",() -> "gawamo_runtime");
         p.add("APP_DB_PASSWORD",() -> RUNTIME);
@@ -86,6 +91,12 @@ class IdentityIT {
         p.add("APP_SCAN_PORT",() -> scanner.getMappedPort(3310));
     }
 
+    @org.springframework.test.context.bean.override.convention.TestBean(name="clock")
+    Clock testClock;
+    ScenarioClock time() { return (ScenarioClock) testClock; }
+    static Clock clock() { return new ScenarioClock(); }
+    @AfterEach void restoreTime() { time().reset(); }
+
     @Autowired Environment env;
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate db;
@@ -94,7 +105,7 @@ class IdentityIT {
     @Autowired Flyway flyway;
     @Autowired TransactionTemplate tx;
 
-    private JdbcTemplate owner() {
+    JdbcTemplate owner() {
         return new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION));
     }
 
@@ -106,7 +117,7 @@ class IdentityIT {
         }
     }
 
-    private class Browser {
+    class Browser {
         final HttpClient client=HttpClient.newHttpClient();
         String cookie="";
         String csrf="";
@@ -147,7 +158,7 @@ class IdentityIT {
         JsonNode write(String method,String path,Object data,UUID key,int status) throws Exception {
             bootstrap();
             return expect(raw(method,path,"application/json",data==null?new byte[0]:json.writeValueAsBytes(data),
-                    "http://localhost",csrf,key),status);
+                    ORIGIN,csrf,key),status);
         }
         JsonNode post(String path,Object data,int status) throws Exception {
             return write("POST",path,data,UUID.randomUUID(),status);
@@ -188,13 +199,13 @@ class IdentityIT {
             parts.write(bytes);
             parts.write("\r\n--part--\r\n".getBytes(US_ASCII));
             return expect(raw("POST","/assets","multipart/form-data; boundary=part",parts.toByteArray(),
-                    "http://localhost",csrf,null),status);
+                    ORIGIN,csrf,null),status);
         }
     }
 
     @Test @Order(1)
     void upgradeSessionCsrfTokensThrottleAndRevocation() throws Exception {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         var b=new Browser();
         b.bootstrap();
@@ -204,12 +215,12 @@ class IdentityIT {
         assertThat(db.queryForObject("SELECT count(*) FROM providers.profiles",Integer.class)).isZero();
         b.get("/areas?cursor=invalid",400);
         b.get("/me",401);
-        for (String origin:List.of("http://localhost","https://other.test")) {
+        for (String origin:List.of(ORIGIN,"https://other.test")) {
             var res=b.raw("POST","/auth/login","application/json","{}".getBytes(),origin,
-                    origin.equals("http://localhost")?null:b.csrf,null);
+                    origin.equals(ORIGIN)?null:b.csrf,null);
             assertThat(b.expect(res,403).get("code").asString()).isEqualTo("CSRF_INVALID");
         }
-        b.expect(b.raw("POST","/auth/login","application/json","{}".getBytes(),"http://localhost",Secrets.token(),null),403);
+        b.expect(b.raw("POST","/auth/login","application/json","{}".getBytes(),ORIGIN,Secrets.token(),null),403);
         String first=b.register();
         String beforeLogin=b.cookie;
         assertThat(db.queryForObject("SELECT count(*) FROM identity.sessions WHERE token_hash=? AND csrf_token_hash=?",
@@ -274,7 +285,7 @@ class IdentityIT {
         other.get("/me",401);
     }
 
-    private Browser admin(String role) throws Exception {
+    Browser admin(String role) throws Exception {
         Browser b=new Browser();
         UUID user=UUID.randomUUID();
         byte[] secret=Secrets.random(20);
@@ -443,7 +454,7 @@ class IdentityIT {
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
-    @Test @Order(5)
+    @Test @Order(6)
     void mailRetriesPrivatelyThenClearsDeliveryCopy(@TempDir Path dir) throws Exception {
         Browser b=new Browser();
         String raw=b.register();
@@ -637,7 +648,7 @@ class IdentityIT {
         visitor.get("/offerings/"+quoteId,404);
     }
 
-    private String submitCatalogApplication(Browser provider) throws Exception {
+    String submitCatalogApplication(Browser provider) throws Exception {
         String asset=provider.upload(sample(),"image/png","VERIFICATION",201).get("id").asString();
         var doc=Map.of("assetId",asset,"documentType","SYNTHETIC_ID","expiresOn",LocalDate.now().plusYears(1).toString());
         String id=provider.post("/providers/me/applications",Map.of("documents",List.of(doc)),201).get("id").asString();
@@ -672,6 +683,25 @@ class IdentityIT {
     }
 
     @Test @Order(5)
+    void directCalendarRace() throws Exception { new BookingChecks(this).direct(); }
+
+    @Test @Order(5)
+    void competingQuotes() throws Exception { new BookingChecks(this).quotes(); }
+
+    @Test @Order(5)
+    void competingCustomers() throws Exception { new BookingChecks(this).competingCustomers(); }
+
+    @Test @Order(5)
+    void bookingClockBoundaries() throws Exception { new BookingChecks(this).timeBoundaries(); }
+
+    @Test @Order(5)
+    void deadlinesWithoutWorker() throws Exception { new BookingChecks(this).expiry(); }
+
+        @Test @Order(5)
+        @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="booking.browser.port",matches="8080")
+        void bookingBrowser() throws Exception { new BookingChecks(this).browser(PASSWORD); }
+
+    @Test @Order(6)
     void missingScannerNeverPromotesContent() throws Exception {
         scanner.stop();
         var user=new Browser().active();

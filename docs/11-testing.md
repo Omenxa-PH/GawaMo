@@ -20,7 +20,7 @@ Use pinned compatible versions confirmed in P00/P01. Backend: Spring Boot-manage
 | T06 | R05,R06,R07 | Concurrent two customers same provider interval: one confirmed, one 409, DB exclusion verified; adjacent intervals allowed. |
 | T07 | R06 | Two providers quote one customer job; simultaneous accept exactly one request BOOKED, single booking, others REJECTED. |
 | T08 | R05,R06,R07 | Pending/quote/request expiry defaults 24h/24h/72h, capped by the applicable start or window end. Expired commands blocked with worker paused; wrong provider, own job and invalid transitions denied. |
-| T09 | R07 | Customer cancel pending/confirmed before start; reservation released; history/outbox once. In-progress cancellation rejected and dispute available. |
+| T09 | R07 | Customer cancels pending or confirmed before start, either participant cancels confirmed before work begins even after the scheduled start, no penalty, no hold allowed, reservation released; history/outbox once. In-progress cancellation rejected and dispute available. |
 | T10 | R08 | Request/booking chat only permitted participants; pagination polling, duplicate client message ID, unread mark, closed readonly. |
 | T11 | R08,R14 | Outbox transient failure/retry and dead letter, duplicated event yields no duplicate notification, worker recovery and redacted log. |
 | T12 | R07,R09,R10 | CONFIRMED→IN_PROGRESS→COMPLETION_REQUESTED→COMPLETED; provider exact cash report, customer acknowledge after completion; no platform balance. |
@@ -42,6 +42,12 @@ Use pinned compatible versions confirmed in P00/P01. Backend: Spring Boot-manage
 ## P03 verification scope
 
 T02/T03/T16/T17 use synthetic identities and in-memory images, an isolated V1 upgrade plus a fresh database, real ClamAV and RustFS containers, and encrypted factors with real TOTP verification. [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) compares exercised JSON request and response shapes with the checked-in OpenAPI. Negative tests include missing MFA after elevation, reused factors, expired evidence, unauthorized files, a harmless EICAR test marker, scanner outage, duplicate commands and disabled sessions. A private temporary mailbox exercises failed delivery, retry, removal of the encrypted copy and the production fake-mail prohibition. The browser journey checks rendered forms, role navigation, no-store shell responses and link fragment removal. P09 still needs staff privacy processing, retention dry runs and operational recovery tests. Real provider eligibility is untested and disabled.
+
+## P05 verification scope
+
+[BookingChecks](../apps/api/src/test/java/com/omnexa/gawamo/BookingChecks.java) runs inside IdentityIT with real HTTP, separate synthetic sessions, PostgreSQL and a controllable application clock. The scheduled expiry worker is paused in this suite. Direct confirmation, two competing offers on one job and two customers accepting different quotes for one slot use synchronized requests. Verify one success and one conflict, adjacent intervals, the actual exclusion SQLSTATE, no losing side effects and authorized retries. Test fresh and upgraded V5 databases.
+
+Run the [booking browser command](../README.md#try-local-booking) separately from the default ephemeral-port API run. The opt-in scenario uses the production Next build, real Spring handlers and new synthetic users. It checks login return, direct request, provider queue and confirmation, redaction, a blocked calendar change, cancellation, editing the released slot, competing quotes, acceptance and rejection. The browser runs in UTC while the UI uses Manila time. The scope stops before starting work; no payment, communication, dispute or completion assertions are implied.
 
 ## Regression command manifest
 

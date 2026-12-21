@@ -7,10 +7,10 @@ All IDs originate in docs/01-product.md and docs/11-testing.md. Initial state NO
 | R01 | P04 | T01,T16 | VERIFIED | [P04 catalog checks](#p04-catalog-evidence) |
 | R02 | P03 | T02,T16 | VERIFIED | [P03 accounts and session checks](#p03-identity-evidence) |
 | R03 | P03 | T03,T16,T17 | VERIFIED | [P03 local verification only](#p03-identity-evidence) |
-| R04 | P04,P05 | T01,T04,T16,T25 | IN_PROGRESS | [P04 catalog verified, P05 scheduling outstanding](#p04-catalog-evidence) |
-| R05 | P05 | T05,T06,T08,T16,T25 | NOT_IMPLEMENTED | — |
-| R06 | P05 | T06,T07,T08,T16 | NOT_IMPLEMENTED | — |
-| R07 | P05,P08 | T05,T06,T08,T09,T12,T16 | NOT_IMPLEMENTED | — |
+| R04 | P04,P05 | T01,T04,T16,T25 | VERIFIED | [P04 catalog](#p04-catalog-evidence) and [P05 scheduling](#p05-booking-evidence), local synthetic scope |
+| R05 | P05 | T05,T06,T08,T16,T25 | VERIFIED | [Direct requests, concurrency and deadlines](#p05-booking-evidence), local only |
+| R06 | P05 | T06,T07,T08,T16 | VERIFIED | [Quote competition, visibility and expiry](#p05-booking-evidence), local only |
+| R07 | P05,P08 | T05,T06,T08,T09,T12,T16 | IN_PROGRESS | [P05 transitions through cancellation](#p05-booking-evidence); work, completion and dispute flows deferred |
 | R08 | P06 | T10,T11,T16 | NOT_IMPLEMENTED | — |
 | R09 | P07,P08 | T12,T13,T16,T26 | NOT_IMPLEMENTED | — |
 | R10 | P08 | T12,T14,T16,T26 | NOT_IMPLEMENTED | — |
@@ -22,6 +22,18 @@ All IDs originate in docs/01-product.md and docs/11-testing.md. Initial state NO
 | R16 | P12 | T24 | DEFERRED | — |
 
 For each actual test record exact file and test case name, result, command, commit/date and CI artifact path. Partial test coverage does not make requirement VERIFIED. R14 is not fully verified until restore and deployment evidence. Historical results remain meaningful only for tested revision; regression run on final release required.
+
+## P05 booking evidence
+
+2026-12-21, `p05-booking`, `ddeeadc` plus the working tree described in the [P05 handoff](STATUS.md#p05-booking-handoff). These are local functional results, not owner approval or hosted CI. `pnpm api:verify -Dbooking.browser.port=8080` passed with 12 unit and 19 integration tests, zero failures or skips. [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) invokes [BookingChecks](../apps/api/src/test/java/com/omnexa/gawamo/BookingChecks.java) with [HTTP contract assertions](../apps/api/src/test/java/com/omnexa/gawamo/IdentityContract.java). Proof: `apps/api/target/failsafe-reports/`, `provider-verify.log` and `booking/` under the handoff's local evidence directory.
+
+| Case | Executed test | Result |
+|---|---|---|
+| T04, T05, T06, T16, T25 · R04, R05, R07 | `directCalendarRace` | PASS. Fixed price, title and duration survive offer changes. Stale edits, ownership, redaction, retry, key mismatch, closed and replacement dates, slot grid, two pending customers, one winner, SQLSTATE `23P01`, adjacency, protected reservations, decline, cancellation, history and outbox. |
+| T06, T07, T16 · R06, R07 | `competingQuotes`, `competingCustomers` | PASS. Own job denied, only eligible leads and own bids, withdrawal/resubmission, bounds, stale request, request close, one accepted quote and booking, alternative rejection. Suspension prevents acceptance. Two customers competing for one provider slot leave the loser OPEN with the original SUBMITTED history and event only. |
+| T08, T09 (current), T25 · R04–R07 | `deadlinesWithoutWorker`, `bookingClockBoundaries` with [ScenarioClock](../apps/api/src/test/java/com/omnexa/gawamo/ScenarioClock.java) | PASS. 24/24/72 hour deadlines, caps, expiry writes on rejected commands, 2-hour lead, 30-day horizon, inside-lead confirmation, late cancellation, hold, release and past slots. |
+| T05, T07, T09, T16, partial T18/T19 · R05–R07, R13 | `bookingBrowser` and [Playwright](../apps/web/tests/booking.mjs) | PASS. Three browser sessions, pending and confirmed privacy, provider home and queue, schedule conflict and retry, cancellation, comparison and confirmation. Six axe and horizontal overflow checks passed. |
+| T20 partial · R14 | `FoundationIT.validatesFreshMigrationAndRepeatRun`, `IdentityIT.upgradeSessionCsrfTokensThrottleAndRevocation`, [smoke](../infra/scripts/smoke.mjs) | PASS for [V5](../apps/api/src/main/resources/db/migration/V5__booking.sql), fresh, staged upgrade, repeat and packaged services. Outstanding checks in the handoff. |
 
 ## P04 catalog evidence
 

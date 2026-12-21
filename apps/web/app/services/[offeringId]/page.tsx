@@ -32,7 +32,9 @@ export default async function Service({ params }: { params: Promise<{ offeringId
         <ServicePrice item={service} />
         {areas.status === "fulfilled" && <Areas ids={service.areaIds} areas={areas.value} />}
         <a href={"/professionals/" + service.provider.id}>{service.provider.publicName}</a>
-        <p>Booking is closed.</p>
+        {service.priceMode === "FIXED" ?
+          <a className="button" href={"/book/" + service.id}>Choose a time</a> :
+          <a className="button" href={"/requests/new?categoryId=" + service.categoryId}>Request quotes</a>}
       </section>
     </div>
   </CatalogPage>;

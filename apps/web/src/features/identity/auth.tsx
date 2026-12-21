@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Feedback, Field } from "../../components/ui/controls";
 import { Problem, write } from "../../lib/api";
-import { fields, Panel, useAction, value } from "./common";
+import { bookingDestination, fields, Panel, useAction, value } from "./common";
 
 const titles = {
   login: "Log in", register: "Create an account", "forgot-password": "Forgot your password?",
@@ -37,8 +37,9 @@ export function Auth({ screen }: { screen: Screen }) {
     void action.run(async () => {
       if (login) {
         const actor = await write("post", "/auth/login", { email, password });
+        const destination = bookingDestination(new URLSearchParams(location.search).get("next"));
         location.replace(!actor.emailVerified ? "/verify-email" :
-          actor.roles.some(r => r.startsWith("ADMIN_")) ? "/admin" : "/account");
+          actor.roles.some(r => r.startsWith("ADMIN_")) ? "/admin" : destination ?? "/account");
         return;
       }
       if (register) {

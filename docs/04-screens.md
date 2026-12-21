@@ -8,7 +8,7 @@ P03 loads private data only after a same-origin session check. Staff see the aut
 |---|---|---|---|
 | / | public | Location picker, service search, actual service categories/profiles | Pilot area only; no fabricated recommendations |
 | /services | public | Search/filter by city/category/price mode; cursor-based list of offerings | Empty area/change filters; retry |
-| /services/[offeringId] | public | Offering photo/category, price/duration, provider profile, service area; booking actions begin in P05 | Unpublished 404; unavailable schedule |
+| /services/[offeringId] | public | Offering photo/category, price/duration, provider profile, service area; request a fixed slot or request quotes | Unpublished 404; unavailable schedule |
 | /professionals/[providerId] | public | Verification explanation, published offerings, empty review summary until P08 | Not approved/suspended 404 |
 | /login | public | Email/password, reset/new registration links | Generic failures, rate limits |
 | /register | public | Name/email/password, terms/version and privacy notice | Verification required, resend |
@@ -18,7 +18,7 @@ P03 loads private data only after a same-origin session check. Staff see the aut
 | /account/addresses | customer | Saved service addresses; add/edit/delete | Exact address private |
 | /book/[offeringId] | customer | Date, available start/time, address, notes, snapshot and confirm | 409 reselect, duplicate prevention |
 | /bookings | customer | Pending/upcoming/past list | empty explore link |
-| /bookings/[bookingId] | customer | State/timeline, party, confirmed address, cash status, chat, cancellation, completion, review/dispute | allowed buttons from backend status/capability; no status edits |
+| /bookings/[bookingId] | customer | State/timeline, party, confirmed address, cash status, chat, cancellation, completion, review/dispute | server actions only, P05 ends at confirmation or cancellation |
 | /requests/new | customer | Category, area, desired window, description, select address | quote request with privacy note |
 | /requests | customer | My posted requests and quote counts | expiry/close |
 | /requests/[requestId] | customer | Request detail, comparison of eligible quotes, accept/close | stale quote/slot conflict |

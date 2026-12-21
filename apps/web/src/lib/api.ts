@@ -2,7 +2,7 @@ import type { components, paths } from "@gawamo/api-client";
 
 export type Schema = components["schemas"];
 export type Role = Schema["Actor"]["roles"][number];
-type Method = "get" | "post" | "patch" | "delete";
+type Method = "get" | "put" | "post" | "patch" | "delete";
 type Endpoint<M extends Method> = {
   [P in keyof paths]: paths[P][M] extends { responses: unknown } ? P : never
 }[keyof paths];
@@ -24,6 +24,10 @@ export function explain(error: unknown) {
     case "RATE_LIMITED": return "Too many attempts. Wait a minute and try again.";
     case "EMAIL_NOT_VERIFIED": return "Verify your email before continuing.";
     case "NOT_FOUND": case "FORBIDDEN": return "This information isn’t available to your account.";
+    case "SLOT_UNAVAILABLE": return "This time conflicts with the current calendar. Check the available times and try again.";
+    case "QUOTE_EXPIRED": return "This quote has expired. Refresh the comparison to see current quotes.";
+    case "REQUEST_ALREADY_BOOKED": return "A quote was already accepted for this request. Check your bookings.";
+    case "IDEMPOTENCY_CONFLICT": return "This submission differs from the previous one. Check the latest details before trying again.";
     case "STALE_VERSION": return "This record changed. Reload the page before editing it again.";
     case "INVALID_TRANSITION": return "This action isn’t available in the current state. Check the details and refresh.";
     case "FILE_TOO_LARGE": return "Choose a file no larger than 10 MB.";

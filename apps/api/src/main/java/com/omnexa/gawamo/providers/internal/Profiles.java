@@ -64,6 +64,11 @@ class Profiles implements ProviderCatalog {
         return new Owner(profile.id(),profile.publicName(),areaIds(profile.id()),eligible);
     }
 
+    @Override
+    public UUID account(UUID provider, boolean lock) {
+        return find(provider,lock).user();
+    }
+
     boolean validApproval(UUID id) {
         return db.queryForObject("""
                 SELECT EXISTS(SELECT FROM providers.applications a JOIN providers.verification_documents d

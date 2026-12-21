@@ -62,6 +62,10 @@ Outbox email payloads must equal `{"tokenId": aggregate_id}` in PostgreSQL. The 
 
 B-tree indexes support category, mode, provider and keyset access. PostgreSQL GIN indexes normalized title and description terms for published offerings. The area filter uses the existing service-area index. Public scans apply eligibility at read time and use the same visibility predicate for listing, detail and offering images. Deactivation, expiration and suspension hide records without destroying them.
 
+## P05 persistence rules
+
+[V5](../apps/api/src/main/resources/db/migration/V5__booking.sql) stores booking-owned snapshots. Request and quote histories follow the append-only booking history model. Quote rows retain the offering title and provider display name at submission. Booking rows retain both participant display names. Catalog owns the eligible quote coverage view. The calendar version protects edits. Calendar locks serialize edits and confirmations, and PostgreSQL enforces non-overlap independently. Reservations retain the original half-open interval after cancellation. Reads never expire database rows.
+
 ## Data integrity
 - Insert booking/reservation/history/outbox/idempotency in one transaction. Confirmation and quote acceptance take provider-level transaction lock (row lock on calendar aggregate or approved advisory key) plus exclusion constraint. Schedule edits use same lock and refuse removal of booked intervals. No database overlap relying only on pre-query. Unique request+quote ensures one accepted booking; concurrent loser receives 409. Do not reserve DIRECT pending; first confirmed wins.
 - Reservation active for CONFIRMED, IN_PROGRESS, COMPLETION_REQUESTED; release on CANCELLED and COMPLETED. Past jobs cannot be newly booked (start > now), so release past interval OK. Terminal historical row remains.

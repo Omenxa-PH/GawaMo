@@ -110,9 +110,28 @@ public class Offerings implements PrivateAssets.Reference {
         return Page.query(db,query.toString(),Offerings::publicOffering,cursor,limit,args.toArray());
     }
 
+    public static final String QUOTE_COVERAGE = "catalog.quote_coverage";
+
+    // Match catalog mutations' provider → offering → category lock order.
+    public Offering lockPublished(UUID id) {
+        check(id!=null);
+        UUID provider=db.queryForList("SELECT provider_id FROM catalog.offerings WHERE id=?",UUID.class,id)
+                .stream().findFirst().orElseThrow(Failure::missing);
+        UUID user=providers.account(provider,true);
+        Stored stored=ownForUpdate(providers.owner(user,false),id);
+        categories.requireBookable(stored.category());
+        return detail(id);
+    }
+
     public Offering detail(UUID id) {
         return db.query(PUBLIC_QUERY+" AND ? AND o.id=?",Offerings::publicOffering,categories.localCatalog(),id)
                 .stream().findFirst().orElseThrow(Failure::missing);
+    }
+
+    public boolean bookable(UUID id, UUID provider, UUID category, UUID area, PriceMode mode) {
+        return categories.localCatalog() && db.queryForObject("SELECT EXISTS("+PUBLIC_QUERY+"""
+                AND o.id=? AND o.provider_id=? AND o.category_id=? AND o.price_mode=? AND ?=ANY(p.area_ids))
+                """,Boolean.class,id,provider,category,mode.name(),area);
     }
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)

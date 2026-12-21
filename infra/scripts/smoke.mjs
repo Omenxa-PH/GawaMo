@@ -69,6 +69,7 @@ try {
        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '2' AND success)
        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '3' AND success)
        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '4' AND success)
+       AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '5' AND success)
        AND EXISTS (SELECT FROM pg_extension WHERE extname = 'btree_gist'
                    AND pg_get_userbyid(extowner) = 'gawamo_migration')
        AND postgis_lib_version() = '3.7.0'

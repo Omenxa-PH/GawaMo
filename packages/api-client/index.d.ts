@@ -724,6 +724,231 @@ export interface paths {
         patch: operations["editCategory"];
         trace?: never;
     };
+    "/providers/me/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read own Manila working hours and date replacements */
+        get: operations["getSchedule"];
+        /** Replace hours without displacing active reservations */
+        put: operations["editSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offerings/{id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List available starts for a fixed offering over up to seven inclusive Manila dates */
+        get: operations["getSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List own bookings without private addresses or notes */
+        get: operations["listBookings"];
+        put?: never;
+        /** Request a fixed service without reserving the slot */
+        post: operations["requestBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a booking as a participant */
+        get: operations["getBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reserve a pending booking as its assigned provider */
+        post: operations["acceptBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline a pending booking with a reason */
+        post: operations["declineBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an eligible booking and release its reservation */
+        post: operations["cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/job-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List own requests or eligible redacted leads */
+        get: operations["listJobRequests"];
+        put?: never;
+        /** Request quotes using a private saved address */
+        post: operations["openJobRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/job-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read own request or a redacted eligible lead */
+        get: operations["getJobRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/job-requests/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close an open request and reject remaining quotes */
+        post: operations["closeJobRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/job-requests/{id}/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare quotes as owner or read only own quotes as provider */
+        get: operations["listQuotes"];
+        put?: never;
+        /** Submit one available fixed quote for an eligible request */
+        post: operations["submitQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw an active quote as its provider */
+        post: operations["withdrawQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quotes/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm one quote and reject alternatives atomically */
+        post: operations["acceptQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1129,11 +1354,295 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "INVALID_INPUT" | "INVALID_CURSOR" | "AUTH_REQUIRED" | "FORBIDDEN" | "EMAIL_NOT_VERIFIED" | "CSRF_INVALID" | "NOT_FOUND" | "STALE_VERSION" | "INVALID_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "FILE_TOO_LARGE" | "UNSUPPORTED_MEDIA" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_SERVER_ERROR";
+            code: "INVALID_INPUT" | "INVALID_CURSOR" | "AUTH_REQUIRED" | "FORBIDDEN" | "EMAIL_NOT_VERIFIED" | "CSRF_INVALID" | "NOT_FOUND" | "SLOT_UNAVAILABLE" | "REQUEST_ALREADY_BOOKED" | "QUOTE_EXPIRED" | "STALE_VERSION" | "INVALID_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "FILE_TOO_LARGE" | "UNSUPPORTED_MEDIA" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_SERVER_ERROR";
             detail: string;
             instance: string;
             /** Format: uuid */
             requestId: string;
+        };
+        LocalInterval: {
+            startLocal: string;
+            endLocal: string;
+        };
+        WeeklyInterval: {
+            dayOfWeek: number;
+            startLocal: string;
+            endLocal: string;
+        };
+        DateOverride: {
+            /** Format: date */
+            localDate: string;
+            closed: boolean;
+            intervals: components["schemas"]["LocalInterval"][];
+        };
+        Schedule: {
+            version: number;
+            weekly: components["schemas"]["WeeklyInterval"][];
+            overrides: components["schemas"]["DateOverride"][];
+        };
+        EditSchedule: {
+            expectedVersion: number;
+            weekly: components["schemas"]["WeeklyInterval"][];
+            overrides: components["schemas"]["DateOverride"][];
+        };
+        Slot: {
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            endAt: string;
+        };
+        Slots: {
+            /** @enum {string} */
+            timeZone: "Asia/Manila";
+            items: components["schemas"]["Slot"][];
+        };
+        BookingSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+            /** @enum {string} */
+            initiatedVia: "DIRECT" | "QUOTE";
+            /** Format: uuid */
+            providerId: string;
+            providerName: string;
+            customerDisplayName: string;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: uuid */
+            offeringId?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** Format: uuid */
+            quoteId?: string;
+            serviceTitle: string;
+            priceCentavos: number;
+            /** @enum {string} */
+            currency: "PHP";
+            /** Format: uuid */
+            areaId: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            endAt: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            expiresAt?: string;
+            holdFlag: boolean;
+            version: number;
+            allowedActions: ("ACCEPT" | "DECLINE" | "CANCEL")[];
+        };
+        BookingPage: {
+            items: components["schemas"]["BookingSummary"][];
+            nextCursor: string | null;
+        };
+        BookingHistory: {
+            /** @enum {string} */
+            fromStatus?: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+            /** @enum {string} */
+            toStatus: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            occurredAt: string;
+            reason?: string;
+        };
+        Booking: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+            /** @enum {string} */
+            initiatedVia: "DIRECT" | "QUOTE";
+            /** Format: uuid */
+            providerId: string;
+            providerName: string;
+            customerDisplayName: string;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: uuid */
+            offeringId?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** Format: uuid */
+            quoteId?: string;
+            serviceTitle: string;
+            priceCentavos: number;
+            /** @enum {string} */
+            currency: "PHP";
+            /** Format: uuid */
+            areaId: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            endAt: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            expiresAt?: string;
+            holdFlag: boolean;
+            version: number;
+            allowedActions: ("ACCEPT" | "DECLINE" | "CANCEL")[];
+            scope: string;
+            address?: components["schemas"]["Address"];
+            note?: string;
+            history: components["schemas"]["BookingHistory"][];
+        };
+        NewBooking: {
+            /** Format: uuid */
+            offeringId: string;
+            /** Format: uuid */
+            addressId: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            startAt: string;
+            notes?: string;
+            offerVersion: number;
+        };
+        BookingVersion: {
+            expectedVersion: number;
+        };
+        ReasonCommand: {
+            expectedVersion: number;
+            reason: string;
+        };
+        NewJobRequest: {
+            /** Format: uuid */
+            categoryId: string;
+            description: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            windowStart: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            windowEnd: string;
+            /** Format: uuid */
+            addressId: string;
+        };
+        JobRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            categoryId: string;
+            description: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            windowStart: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            windowEnd: string;
+            /** Format: uuid */
+            areaId: string;
+            /** @enum {string} */
+            status: "OPEN" | "BOOKED" | "CLOSED" | "EXPIRED";
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            createdAt: string;
+            version: number;
+            quoteCount?: number;
+            /** Format: uuid */
+            acceptedQuoteId?: string;
+            address?: components["schemas"]["Address"];
+            allowedActions: ("CLOSE" | "SUBMIT_QUOTE")[];
+        };
+        JobRequestPage: {
+            items: components["schemas"]["JobRequest"][];
+            nextCursor: string | null;
+        };
+        NewQuote: {
+            /** Format: uuid */
+            offeringId: string;
+            amountCentavos: number;
+            scope: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            endAt: string;
+        };
+        Quote: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            requestId: string;
+            provider: components["schemas"]["CatalogProviderSummary"];
+            /** Format: uuid */
+            offeringId: string;
+            amountCentavos: number;
+            scope: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            endAt: string;
+            /** @enum {string} */
+            currency: "PHP";
+            /** @enum {string} */
+            status: "SUBMITTED" | "WITHDRAWN" | "REJECTED" | "ACCEPTED" | "EXPIRED";
+            /**
+             * Format: date-time
+             * @description UTC instant ending in Z
+             */
+            expiresAt: string;
+            version: number;
+            allowedActions: ("ACCEPT" | "WITHDRAW")[];
+        };
+        QuotePage: {
+            items: components["schemas"]["Quote"][];
+            nextCursor: string | null;
+        };
+        AcceptQuote: {
+            expectedVersion: number;
+            requestVersion: number;
         };
     };
     responses: {
@@ -2594,6 +3103,498 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminCategory"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    editSchedule: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditSchedule"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getSlots: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slots"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    listBookings: {
+        parameters: {
+            query: {
+                as: "customer" | "provider";
+                status?: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingPage"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    requestBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBooking"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    acceptBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingVersion"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    declineBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonCommand"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    cancelBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonCommand"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    listJobRequests: {
+        parameters: {
+            query: {
+                as: "customer" | "provider";
+                status?: "OPEN" | "BOOKED" | "CLOSED" | "EXPIRED";
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                categoryId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRequestPage"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    openJobRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRequest"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getJobRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRequest"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    closeJobRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonCommand"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRequest"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    listQuotes: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotePage"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    submitQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewQuote"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    withdrawQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingVersion"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    acceptQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptQuote"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
                 };
             };
             "4XX": components["responses"]["Error"];

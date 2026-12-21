@@ -18,7 +18,7 @@ function useCatalogPage() {
   };
 }
 
-async function categoryOptions(signal: AbortSignal) {
+export async function categoryOptions(signal: AbortSignal) {
   const items: Schema["CatalogCategory"][] = [];
   let cursor = "";
   do {
@@ -30,7 +30,7 @@ async function categoryOptions(signal: AbortSignal) {
   return items;
 }
 
-function cents(amount: string) {
+export function cents(amount: string) {
   if (!/^\d{1,6}(?:\.\d{1,2})?$/.test(amount)) throw new Problem("INVALID_INPUT", 400);
   const [whole, fraction = ""] = amount.split(".");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));

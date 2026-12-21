@@ -1,6 +1,6 @@
 # GawaMo
 
-GawaMo is a mobile-first home-services marketplace for Cabuyao, Laguna. The public catalog starts empty. Local Operations staff can activate synthetic categories and eligible test providers can publish synthetic offers. Real publication and bookings remain closed. See the [local identity guide](docs/P03-identity.md), [catalog decisions](docs/02-decisions.md#p04-catalog-decisions) and [gate results](tracking/STATUS.md#p04-catalog-handoff).
+GawaMo is a mobile-first home-services marketplace for Cabuyao, Laguna. The public catalog starts empty. Local Operations staff can activate synthetic categories and eligible test providers can publish synthetic offers. Local tests cover direct and quoted bookings through confirmation and cancellation. Real publication and bookings remain closed. See the [local identity guide](docs/P03-identity.md), [booking decisions](docs/02-decisions.md#p05-booking-decisions) and [gate results](tracking/STATUS.md#p05-booking-handoff).
 
 ## First run
 
@@ -47,6 +47,12 @@ Start the database with `pnpm db:up` and the private upload services with `pnpm 
 
 Use the [staff enrollment and review walkthrough](docs/P03-identity.md#supervised-staff-check) with separate synthetic staff identities. In Categories, Operations can create and activate a synthetic category for the local test. Use a category without a credential rule to test publication. Use the approved provider’s Offerings page to create fixed or quote drafts, publish, edit or unpublish. To exercise public images, attach a synthetic JPEG or PNG and consent to serving the sanitized copy. Use a separate browser session to open Services and filter by the active area, category and price mode.
 
+### Try local booking
+
+Use only synthetic accounts and addresses. On an approved test provider, open Schedule, set Manila hours and save. Date exceptions replace an entire day. In a different customer's session, add an address in the service area and choose a time on a fixed service. The provider must accept the pending request in Job queue before it reserves time. For a custom job, post a request, submit a quote from an eligible provider, then compare and explicitly accept a quote as the customer. Either participant can cancel an unheld confirmation with a reason before work begins. Work start, completion, cash and reviews are not enabled.
+
+For a repeatable test without local staff enrollment, install the pinned Playwright Chromium shell as below, build the images and web app, then stop foreground API and web processes. Run `pnpm api:verify -Dbooking.browser.port=8080` with ports 8080 and 3175 free. This uses isolated Testcontainers data only. Set `BOOKING_OUTPUT` to a private absolute directory for synthetic screenshots. See [P05 testing](docs/11-testing.md#p05-verification-scope).
+
 ## Design preview
 
 After the frozen install, run `pnpm --filter @gawamo/web preview:design` to inspect the [local samples](http://127.0.0.1:4172/). Stop it before the browser checks. To regenerate the [gallery](tracking/p02/index.html) run the following from the repository root with ports 3172 and 4172 free.
@@ -73,6 +79,7 @@ Set `DESIGN_PREVIEW_PORT` if 4172 is in use. Set `DESIGN_OUTPUT` to an absolute 
 | `pnpm --filter @gawamo/web test:identity` | Packaged browser journey and accessibility checks after Playwright installation, builds, DB and upload service startup |
 | `pnpm api:test` | Startup configuration, clock and ArchUnit module boundaries |
 | `pnpm api:verify` | Clean build, unit tests and Testcontainers integration tests including Flyway, privileges, GiST, probes and request IDs |
+| `pnpm api:verify -Dbooking.browser.port=8080` | Full verification plus the [booking browser journey](apps/web/tests/booking.mjs) after `pnpm build` |
 | `pnpm contract:lint` | Lint [OpenAPI](contracts/openapi.yaml) with Redocly |
 | `pnpm contract:generate` | Regenerate [client declarations](packages/api-client/index.d.ts) |
 | `pnpm contract:check` | Lint, reject stale declarations, test an in-memory operation and check for internal probe paths |
@@ -84,7 +91,7 @@ Set `DESIGN_PREVIEW_PORT` if 4172 is in use. Set `DESIGN_OUTPUT` to an absolute 
 
 Test reports are under `apps/api/target/surefire-reports` and `apps/api/target/failsafe-reports`. [CI](.github/workflows/foundation.yml) runs the foundation checks on pull requests and pushes to main.
 
-For each new public operation, update the specification, regenerate the client and check both changes together. P04 defines 52 operations under `/api/v1`. The service management port stays private. The web workspace uses TypeScript 6.0.3. Only the generator workspace uses 5.9.3 to satisfy its peer dependency.
+For each new public operation, update the specification, regenerate the client and check both changes together. P05 defines 69 operations under `/api/v1`. The service management port stays private. The web workspace uses TypeScript 6.0.3. Only the generator workspace uses 5.9.3 to satisfy its peer dependency.
 
 ## Repository map
 

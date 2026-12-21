@@ -2,6 +2,7 @@
 
 import { Badge, Button, Field, Feedback } from "../../components/ui/controls";
 import { get, upload, write } from "../../lib/api";
+import { BookingRows } from "../booking/bookings";
 import { fields, useAction, useAreas, useLoad, value } from "./common";
 
 export function Profile({ create = false }: { create?: boolean }) {
@@ -74,6 +75,14 @@ export function ProviderHome() {
         "Open your application to review the next steps."}</p>
       <div className="row"><a href="/provider/apply">View application</a><a href="/provider/profile">View profile</a>{item.verified && <a href="/provider/offerings">Manage offerings</a>}</div>
     </section>
+    {item.verified && <section className="panel stack">
+      <div className="row"><h2>Pending bookings</h2><a href="/provider/requests">Open job queue</a></div>
+      <BookingRows provider status="PENDING" />
+    </section>}
+    {(item.verified || item.status === "SUSPENDED") && <section className="panel stack">
+      <div className="row"><h2>Confirmed bookings</h2>{item.verified && <a href="/provider/calendar">Manage schedule</a>}</div>
+      <BookingRows provider status="CONFIRMED" compact />
+    </section>}
   </>;
 }
 

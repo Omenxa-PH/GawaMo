@@ -11,4 +11,5 @@ public interface ProviderCatalog {
     String ACTIVE_SERVICE_AREAS = "providers.catalog_service_areas";
 
     Owner owner(UUID user, boolean lock);
+    UUID account(UUID provider, boolean lock);
 }

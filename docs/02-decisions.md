@@ -22,6 +22,16 @@ The owner approved the P00 baseline on 2026-12-20. The [approval record](../trac
 | ADR-016 | APPROVED | Use Spring Boot 4.2.1 managed JUnit Jupiter 6.1.3 for the backend suite | Aligns the test stack with the Boot BOM and retains the [test layers and thresholds](11-testing.md#tools-and-test-layers). |
 | ADR-017 | APPROVED | [Local identity, verification and privacy scope](#p03-identity-decisions) | Exercise R02, R03 and R12 without real documents, trade credentials or external delivery. |
 | ADR-018 | APPROVED | [Local synthetic catalog, price cap, draft deletion and photo consent](#p04-catalog-decisions) | Exercise R01 and the catalog portion of R04 with the same synthetic-only approval scope. |
+| ADR-019 | APPROVED | [Scheduling, quotes and cancellation](#p05-booking-decisions) | One provider calendar and an explicit customer choice for quote acceptance. |
+
+## P05 booking decisions
+
+**ADR-019 · R04–R07 · 2026-12-21.** The owner approved the P05 policy and contract extension before implementation. This resolves the late-start case in ADR-013 and the quote ceiling in ADR-018. Phase acceptance remains separate.
+
+- Use 30-minute starts in Asia/Manila and same-day durations in 15-minute increments. Quotes are 1–10,000,000 centavos (₱100,000 maximum).
+- Either participant can cancel an unheld confirmed booking with a reason until work actually starts, including after its scheduled start. No automatic penalty or no-show ruling.
+- Lists omit booking addresses and notes. Providers see these only after confirmation while authorized. Return server-computed actions for bookings, job requests and quotes.
+- Record append-only transitions. Add ID-only JobRequestExpired, QuoteExpired and QuoteRejected events to the [domain contract](07-domain.md#event-contract-internal-durable-outbox).
 
 ## P01 implementation record
 

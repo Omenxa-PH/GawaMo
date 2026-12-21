@@ -1,13 +1,13 @@
 # REST API contract (canonical baseline)
 
-## Executable surface through P04
+## Executable surface through P05
 
-[OpenAPI 3.1.1](../contracts/openapi.yaml) version 0.3.0 and the [generated client](../packages/api-client/index.d.ts) define 52 operations for identity, verification, provider onboarding and the local catalog. The booking and later sections remain design targets. The private management listener serves liveness and database readiness. The API generates a UUID in `X-Request-ID` for each request. Missing routes return the problem format below with the same ID and a `urn:uuid:` instance. Caller-supplied IDs, query values and exception details stay out of the problem body.
+[OpenAPI 3.1.1](../contracts/openapi.yaml) version 0.4.0 and the [generated client](../packages/api-client/index.d.ts) define 69 operations through booking confirmation and cancellation. Work start, completion, payment, trust and communication remain design targets. The private management listener serves liveness and database readiness. The API generates a UUID in `X-Request-ID` for each request. Missing routes return the problem format below with the same ID and a `urn:uuid:` instance. Caller-supplied IDs, query values and exception details stay out of the problem body.
 
 Base /api/v1, UTF-8 JSON except upload stream. For each phase, write/update executable contracts/openapi.yaml with exact schemas, examples, auth and errors for that phase; generate client; lint and test. Do not expose a route from later phase until implemented. Routes below are relative to base. Clients do not construct IDs, statuses, currency, ownership or totals.
 
 ## Conventions
-- IDs UUID strings, timestamps ISO-8601 UTC, date YYYY-MM-DD, local time HH:mm, enum strings uppercase. Money integer centavos, currency PHP. No floats. Fixed offerings are capped at 10,000,000 centavos (₱100,000). Limits include 2,000 characters for descriptions and messages, 100 for titles and search, 80 for display names, 500 for reasons and 1,000 for review comments. Reject malformed/unexpected write fields; validate lengths/ranges.
+- IDs UUID strings, timestamps ISO-8601 UTC, date YYYY-MM-DD, local time HH:mm, enum strings uppercase. Money integer centavos, currency PHP. No floats. Fixed offerings and quotes are capped at 10,000,000 centavos (₱100,000). Limits include 2,000 characters for descriptions and messages, 100 for titles and search, 80 for display names, 500 for reasons and 1,000 for review comments. Reject malformed/unexpected write fields; validate lengths/ranges.
 - GET single returns resource object, list {items:[],nextCursor:string|null}; default limit 20 max 50. Sort stable by createdAt DESC/id DESC unless search name sort documented. Cursor opaque, reject invalid cursor. Filter allowlist, never raw query.
 - Create returns 201 resource, command 200 resource (204 if explicitly marked), errors application/problem+json {type,title,status,code,detail,instance,requestId,fieldErrors?:[{field,code,message}]}. Do not leak stack, private object existence, raw DB/PSP details.
 - 400 INVALID_INPUT / INVALID_CURSOR; 401 AUTH_REQUIRED; 403 FORBIDDEN / EMAIL_NOT_VERIFIED / CSRF_INVALID; 404 NOT_FOUND (including objects not visible to actor); 409 STALE_VERSION / INVALID_TRANSITION / SLOT_UNAVAILABLE / REQUEST_ALREADY_BOOKED / QUOTE_EXPIRED / IDEMPOTENCY_CONFLICT / DUPLICATE_REVIEW; 413 FILE_TOO_LARGE; 415 UNSUPPORTED_MEDIA; 429 RATE_LIMITED (Retry-After); 503 DEPENDENCY_UNAVAILABLE. Map expected unique/exclusion constraint violations to stable errors.
@@ -22,9 +22,9 @@ Notation: ? optional; [] array. All response fields mapped explicitly; internal 
 - PublicProvider {id,slug,publicName,bio,profileImageUrl?,verified,areaIds[],reviewCount,averageRating}; average is null if count is zero. OwnerProvider adds status, version and profileImageConsent. The application is a separate resource.
 - Offering {id,provider:PublicProvider (summary id/name/image/verified),categoryId,title,description,priceMode,fixedPriceCentavos,durationMinutes,imageUrl?,areaIds[],status?,imageAssetId?,imageConsent? (owner only),version (public safe revision)}. Price and duration are nullable as determined by the mode.
 - Slot {startAt,endAt}; Schedule {version,weekly:[{dayOfWeek,startLocal,endLocal}],overrides:[{localDate,closed,intervals:[{startLocal,endLocal}]}]}.
-- JobRequest {id,categoryId,areaId,description,windowStart,windowEnd,status,expiresAt,createdAt,version,quoteCount? (customer),acceptedQuoteId? (customer),address? (customer only)}.
-- Quote {id,requestId,provider:PublicProvider(summary),offeringId,amountCentavos,currency,scope,startAt,endAt,status,expiresAt,version}.
-- Booking {id,status,initiatedVia,providerId,providerName,customerDisplayName,categoryId,offeringId?,requestId?,quoteId?,serviceTitle,scope,priceCentavos,currency,areaId,address? (customer; assigned provider from confirmed through completed, not declined/expired/cancelled; support scoped case),startAt,endAt,expiresAt?,note? (participants, limit exact details preconfirm),holdFlag,version,allowedActions[],history:[{fromStatus?,toStatus,occurredAt,reason?}]}.
+- JobRequest {id,categoryId,areaId,description,windowStart,windowEnd,status,expiresAt,createdAt,version,allowedActions[],quoteCount? (customer),acceptedQuoteId? (customer),address? (customer only)}.
+- Quote {id,requestId,provider:PublicProvider(summary),offeringId,amountCentavos,currency,scope,startAt,endAt,status,expiresAt,version,allowedActions[]}.
+- Booking {id,status,initiatedVia,providerId,providerName,customerDisplayName,categoryId,offeringId?,requestId?,quoteId?,serviceTitle,scope,priceCentavos,currency,areaId,address? (customer; assigned provider from confirmed through completed, not declined/expired/cancelled; support scoped case),startAt,endAt,expiresAt?,note? (same visibility as address),holdFlag,version,allowedActions[],history:[{fromStatus?,toStatus,occurredAt,reason?}]}.
 - Application {id,providerId,status,documents:[{id,assetId,documentType,expiresOn,reviewStatus}],submittedAt?,reason?,version}; no storage key; admin retrieval audited.
 - Asset {id,scanStatus,mediaType,byteSize}; private file via authorized GET, never raw storage key. Public URL only for approved derivative.
 - Conversation {id,bookingId?,requestId?,providerId,counterpartyDisplayName,lastMessageAt?,unreadCount,readOnly}; Message {id,conversationId,senderDisplayName,senderId,body,createdAt,clientMessageId}; Notification {id,type,resourceType,resourceId,createdAt,readAt?}.
@@ -106,6 +106,17 @@ Public searches match normalized terms in the title and description. Keyset page
 Fixed offerings require a positive price and a positive duration in 15-minute increments. Quote-mode offerings have a null price and can omit duration. An offering edit replaces editable fields, so an absent image ID detaches the photo. A profile edit without photo fields preserves the existing photo and consent. Replacing the profile photo without consent clears consent. Public image responses use no-store and JPEG content. Staging and production keep the synthetic catalog closed. Provider scheduling belongs to P05.
 
 ## Scheduling, direct booking, quote (P05)
+
+Schedules use ISO weekdays 1–7 and HH:mm local intervals. Each override replaces an entire Manila date. Both slot query dates are inclusive. Use UTC instants ending in Z for commands. In the example below the customer requests a start at 09:00 Manila. A direct request stays pending until explicit provider acceptance.
+
+Booking summaries omit address, note, scope and history. Request addresses, counts and accepted quote IDs are customer-only. Actions are ACCEPT, DECLINE or CANCEL on bookings, CLOSE or SUBMIT_QUOTE on requests and WITHDRAW or ACCEPT on quotes. Commands recheck guards. Versions belong to the resource being changed. Quote submission does not change the request version. Slot conflicts return 409 SLOT_UNAVAILABLE, expired quotes return QUOTE_EXPIRED and a losing acceptance returns REQUEST_ALREADY_BOOKED. Other expired commands return INVALID_TRANSITION. Provider lists contain eligible open leads only. A participating provider can retrieve its own quote history after closure without reading private request details.
+
+Example schedule replacement
+
+```json
+{"expectedVersion":0,"weekly":[{"dayOfWeek":1,"startLocal":"09:00","endLocal":"17:00"}],"overrides":[{"localDate":"2027-01-04","closed":true,"intervals":[]}]}
+```
+
 | Method path | Actor | Input → result |
 |---|---|---|
 | GET /providers/me/schedule | V approved | Schedule |
