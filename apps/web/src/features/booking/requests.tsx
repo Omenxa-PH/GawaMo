@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Empty, Feedback, Field } from "../../components/ui/controls";
+import { Button, ChoiceBar, Empty, Feedback, Field } from "../../components/ui/controls";
 import { Dialog } from "../../components/ui/dialog";
+import { Icon } from "../../components/ui/icon";
 import { php } from "../../lib/money";
 import { get, Problem, write, type Schema } from "../../lib/api";
 import { categoryOptions, cents } from "../catalog/management";
 import { fields, useAction, useLoad, value } from "../identity/common";
+import { OpenThread } from "../messaging/communication";
 import { BookingRows } from "./bookings";
 import { AddressSelect, instant, options, range, Reason, ServiceAddress, State, usePager, when } from "./shared";
 
@@ -55,11 +57,11 @@ export function ProviderQueue() {
   const [direct, setDirect] = useState(true);
   return <>
     <h1>Job queue</h1>
-    <div className="row">
-      <Button aria-pressed={direct} variant={direct ? "primary" : "secondary"} onClick={() => setDirect(true)}>Direct requests</Button>
-      <Button aria-pressed={!direct} variant={direct ? "secondary" : "primary"} onClick={() => setDirect(false)}>Quote requests</Button>
+    <div className="work-switch" role="group" aria-label="Request type">
+      <Button aria-pressed={direct} onClick={() => setDirect(true)}><Icon name="calendar" />Direct requests</Button>
+      <Button aria-pressed={!direct} onClick={() => setDirect(false)}><Icon name="chat" />Quote requests</Button>
     </div>
-    {direct ? <section className="panel stack">
+    {direct ? <section className="agenda stack">
       <h2>Awaiting your response</h2>
       <BookingRows provider status="PENDING" />
     </section> : <JobList provider />}
@@ -76,16 +78,16 @@ export function JobList({ provider = false }: { provider?: boolean }) {
   const [page, areas, categories] = jobs.data;
   return <>
     {!provider && <div className="row"><h1>My requests</h1><a className="button" href="/requests/new">Request quotes</a></div>}
-    <section className="panel stack">
+    <section className="agenda stack">
       <h2>{provider ? "Open requests in your area" : "Quote requests"}</h2>
       {!page.items.length && <p>{provider ? "No matching jobs. Check your published quote services and service areas." :
         "You haven’t posted any requests yet."}</p>}
-      {page.items.map(job => <article key={job.id} className="entry">
+      {page.items.map(job => <article key={job.id} className="request-entry stack">
         <div className="row"><h3><a href={(provider ? "/provider" : "") + "/requests/" + job.id}>
           {categories.find(c => c.id === job.categoryId)?.label ?? "Service request"} · {areas.find(a => a.id === job.areaId)?.label ?? "Service area"}
         </a></h3><State status={job.status} /></div>
         <p>{job.description}</p>
-        <p>{range(job.windowStart, job.windowEnd)}</p>
+        <p className="identity"><Icon name="calendar" />{range(job.windowStart, job.windowEnd)}</p>
         {job.quoteCount !== undefined && <strong>{job.quoteCount} {job.quoteCount === 1 ? "quote" : "quotes"}</strong>}
         {job.status === "OPEN" && <small>Expires {when(job.expiresAt)} Manila</small>}
       </article>)}
@@ -130,6 +132,7 @@ function QuoteForm({ job, reload }: { job: Schema["JobRequest"]; reload: () => v
 export function JobDetail({ id, provider }: { id: string; provider: boolean }) {
   const action = useAction();
   const pager = usePager();
+  const [sort, setSort] = useState("");
   const result = useLoad(async signal => {
     const job = await get("/job-requests/{id}", { id, signal }).catch(error => {
       if (provider && error instanceof Problem && error.status === 404) return undefined;
@@ -142,6 +145,8 @@ export function JobDetail({ id, provider }: { id: string; provider: boolean }) {
   }, id + pager.cursor);
   if (!result.data) return result.fallback;
   const { job, quotes, areas, categories } = result.data;
+  const ordered = sort === "price" ? quotes.items.toSorted((first, second) => first.amountCentavos - second.amountCentavos) :
+    sort === "time" ? quotes.items.toSorted((first, second) => Date.parse(first.startAt) - Date.parse(second.startAt)) : quotes.items;
   if (provider && job?.address) return <a href={"/requests/" + id}>Open your own customer request</a>;
   const reload = () => { pager.first(); result.reload(); };
   function decide(q: Schema["Quote"], accept: boolean) {
@@ -187,13 +192,16 @@ export function JobDetail({ id, provider }: { id: string; provider: boolean }) {
       <div className="row"><h2>{provider ? "Your quotes" : "Provider quotes"}</h2>
         <Button variant="secondary" disabled={action.busy} onClick={reload}>Refresh quotes</Button></div>
       {!quotes.items.length && <p>No quotes yet.</p>}
+      {!provider && quotes.items.length > 1 && <ChoiceBar label="Sort quotes on this page" value={sort} onChange={setSort}
+        options={[["", "Default"], ["price", "Lowest price"], ["time", "Earliest start"]]} />}
       <div className="quote-grid">
-        {quotes.items.map(q => <article key={q.id} className="panel stack">
+        {ordered.map(q => <article key={q.id} className="panel stack">
           <div className="row"><h3>{q.provider.publicName}</h3><State status={q.status} /></div>
           <strong className="quote-price">{php(q.amountCentavos)}</strong>
           <p>{range(q.startAt, q.endAt)}</p>
           <p>{q.scope}</p>
           {q.status === "SUBMITTED" && <small>Quote expires {when(q.expiresAt)} Manila</small>}
+          {job?.status === "OPEN" && q.status === "SUBMITTED" && <OpenThread target={{ requestId: id, providerId: q.provider.id }} />}
           {q.status === "SUBMITTED" && !q.allowedActions.length && <p>Currently unavailable. Refresh to check again.</p>}
           {!action.busy && q.allowedActions.includes("WITHDRAW") && <Dialog trigger="Withdraw quote" title="Withdraw this quote?"
             confirm={{ label: "Confirm withdrawal", action: () => decide(q, false) }}><p>You may submit a new quote while the request is open.</p></Dialog>}

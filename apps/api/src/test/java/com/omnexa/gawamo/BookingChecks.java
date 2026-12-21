@@ -3,12 +3,21 @@ package com.omnexa.gawamo;
 import java.net.http.HttpResponse;
 import java.sql.SQLException;
 import java.time.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.web.bind.annotation.RequestMethod;
 import tools.jackson.databind.JsonNode;
 import com.omnexa.gawamo.IdentityIT.Browser;
+import com.omnexa.gawamo.messaging.internal.CashEventWorker;
+import com.omnexa.gawamo.messaging.internal.DeliveryFixture;
+import com.omnexa.gawamo.payments.api.CashReconciliation;
+import com.omnexa.gawamo.payments.internal.CashCommandFixture;
+import com.omnexa.gawamo.shared.Publication;
 import static com.omnexa.gawamo.IdentityIT.AREA;
 import static org.assertj.core.api.Assertions.*;
 
@@ -114,23 +123,441 @@ final class BookingChecks {
         return new HashMap<>(Map.of("offeringId",offer,"addressId",location,"startAt",at,"notes",NOTE,"offerVersion",1));
     }
 
+    void cashEvents() throws Exception {
+        var provider=provider();
+        var outsider=api.new Browser().active();
+        String offering=offer(provider,true);
+        String booking=id(customer.post(BOOKINGS,direct(offering,address,start),201));
+        String path=BOOKINGS+"/"+booking;
+        String cash=path+"/cash";
+        customer.get(cash,404);
+        provider.post(path+"/accept",V0,200);
+        UUID confirmation=event(booking,"BookingConfirmed");
+        db.update("UPDATE messaging.outbox SET status='SENT' WHERE event_id=?",confirmation);
+        api.new Browser().get(cash,401);
+        outsider.get(cash,404);
+        assertThat(customer.get(cash,503).path("code").asString()).isEqualTo("CASH_RECORD_PENDING");
+        provider.get(cash,503);
+        assertThat(db.queryForObject("SELECT count(*) FROM payments.cash_records WHERE booking_id=?::uuid",Integer.class,booking)).isZero();
+        api.tx.executeWithoutResult(ignored -> api.context.getBean(Publication.class).append("BookingConfirmed",UUID.fromString(booking)));
+        var worker=api.context.getBean(CashEventWorker.class);
+        try (var pool=Executors.newVirtualThreadPerTaskExecutor()) {
+            var first=pool.submit(worker::deliver);
+            var second=pool.submit(worker::deliver);
+            first.get(10,TimeUnit.SECONDS);
+            second.get(10,TimeUnit.SECONDS);
+        }
+        drainCash(worker);
+        var due=customer.get(cash,200);
+        assertThat(provider.get(cash,200)).isEqualTo(due);
+        assertThat(due.path("status").asString()).isEqualTo("CASH_DUE");
+        assertThat(due.path("expectedCentavos").asLong()).isEqualTo(12345);
+        assertThat(due.path("currency").asString()).isEqualTo("PHP");
+        assertThat(due.path("version").asLong()).isZero();
+        assertThat(eventStatus(confirmation)).isEqualTo("SENT");
+        assertThat(db.queryForObject("SELECT count(*) FROM messaging.outbox WHERE aggregate_id=?::uuid AND cash_applied_at IS NOT NULL",
+                Integer.class,booking)).isEqualTo(2);
+
+        customer.post(path+"/cancel",Map.of("expectedVersion",1,"reason","Synthetic cancellation"),200);
+        customer.get(cash,503);
+        drainCash(worker);
+        assertThat(customer.get(cash,200).path("status").asString()).isEqualTo("CASH_VOID");
+        assertThat(db.queryForList("SELECT status FROM payments.cash_history WHERE booking_id=?::uuid ORDER BY version",String.class,booking))
+                .containsExactly("CASH_DUE","CASH_VOID");
+
+        String later=id(customer.post(BOOKINGS,direct(offering,address,start),201));
+        String laterPath=BOOKINGS+"/"+later;
+        provider.post(laterPath+"/accept",V0,200);
+        UUID delayed=event(later,"BookingConfirmed");
+        db.update("UPDATE messaging.outbox SET cash_retry_at=now()+interval '1 day' WHERE event_id=?",delayed);
+        customer.post(laterPath+"/cancel",Map.of("expectedVersion",1,"reason","Cancel before replay"),200);
+        drainCash(worker);
+        var alreadyVoid=customer.get(laterPath+"/cash",200);
+        assertThat(alreadyVoid.path("status").asString()).isEqualTo("CASH_VOID");
+        db.update("UPDATE messaging.outbox SET cash_retry_at=null WHERE event_id=?",delayed);
+        drainCash(worker);
+        assertThat(customer.get(laterPath+"/cash",200)).isEqualTo(alreadyVoid);
+        assertThat(db.queryForList("SELECT status FROM payments.cash_history WHERE booking_id=?::uuid",String.class,later))
+                .containsExactly("CASH_VOID");
+
+        String neverConfirmed=id(customer.post(BOOKINGS,direct(offering,address,start),201));
+        customer.post(BOOKINGS+"/"+neverConfirmed+"/cancel",REASON,200);
+        drainCash(worker);
+        customer.get(BOOKINGS+"/"+neverConfirmed+"/cash",404);
+        var routes=api.context.getBean("requestMappingHandlerMapping",org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping.class);
+        assertThat(routes.getHandlerMethods().keySet().stream()
+                .filter(route -> route.getPatternValues().stream().anyMatch(pattern -> pattern.contains("/cash"))))
+                .extracting(route -> tuple(route.getPatternValues(),route.getMethodsCondition().getMethods()))
+                .containsExactlyInAnyOrder(
+                        tuple(Set.of("/api/v1/bookings/{id}/cash"),Set.of(RequestMethod.GET)),
+                        tuple(Set.of("/api/v1/bookings/{id}/cash/report"),Set.of(RequestMethod.POST)),
+                        tuple(Set.of("/api/v1/bookings/{id}/cash/confirm"),Set.of(RequestMethod.POST)),
+                        tuple(Set.of("/api/v1/bookings/{id}/cash/dispute"),Set.of(RequestMethod.POST)));
+    }
+
+    private void drainCash(CashEventWorker worker) {
+        for (int batch=0;batch<32;batch++) {
+            if (db.queryForObject("""
+                    SELECT count(*) FROM messaging.outbox WHERE cash_applied_at IS NULL
+                    AND event_type IN ('BookingConfirmed','BookingCancelled')
+                    AND coalesce(cash_retry_at,created_at)<=statement_timestamp()
+                    """,Integer.class)==0) return;
+            worker.deliver();
+        }
+        throw new AssertionError("Cash event queue did not drain");
+    }
+
+    void cashCommands() throws Exception {
+        var provider=provider();
+        var outsider=api.new Browser().active();
+        String booking=id(customer.post(BOOKINGS,direct(offer(provider,true),address,start),201));
+        provider.post(BOOKINGS+"/"+booking+"/accept",V0,200);
+        CashCommandFixture.verify(api.context,UUID.fromString(booking),UUID.fromString(id(customer.get("/me",200))),
+            UUID.fromString(id(provider.get("/me",200))),UUID.fromString(id(outsider.get("/me",200))));
+    }
+
+    void disputes() throws Exception {
+        var provider=provider();
+        String offering=offer(provider,true);
+        var booked=customer.post(BOOKINGS,direct(offering,address,start),201);
+        UUID booking=UUID.fromString(id(booked));
+        String path=BOOKINGS+"/"+booking;
+        String cash=path+"/cash";
+        String cases=path+"/disputes";
+        provider.post(path+"/accept",V0,200);
+        String secondStart=day+"T02:00:00Z";
+        String otherPath=BOOKINGS+"/"+id(customer.post(BOOKINGS,direct(offering,address,secondStart),201));
+        provider.post(otherPath+"/accept",V0,200);
+        api.context.getBean(CashReconciliation.class).reconcile(booking);
+        api.time().at(Instant.parse(start));
+        provider=anotherSession(provider);
+        var buyer=anotherSession(customer);
+        var other=api.new Browser().active();
+        var support=api.admin("ADMIN_SUPPORT");
+        long price=booked.get("priceCentavos").asLong();
+        String reviews=path+"/reviews";
+        var review=Map.of("rating",4,"comment","The windows were cleaned as agreed.");
+        buyer.post(reviews,review,409);
+        provider.post(path+"/start",V1,200);
+        provider.post(path+"/request-completion",Map.of("expectedVersion",2,"note","Work finished"),200);
+        var mismatch=Map.of("expectedVersion",0,"reportedCentavos",price+1);
+        assertThat(provider.post(cash+"/report",mismatch,409).get("code").asString()).isEqualTo("CASH_AMOUNT_MISMATCH");
+        var input=Map.of("reason","Cash amount disagreement","details","The reported amount did not match the booking");
+        var cashInput=new HashMap<String,Object>(input);
+        cashInput.put("expectedVersion",0);
+        buyer.post(cash+"/dispute",cashInput,409);
+        other.post(cases,input,404);
+        other.get(cases,404);
+        var key=UUID.randomUUID();
+        String first=id(buyer.write("POST",cases,input,key,201));
+        assertThat(id(buyer.write("POST",cases,input,key,201))).isEqualTo(first);
+        provider.post(cases,input,409);
+        assertThat(provider.get(cases,200).at("/items/0/id").asString()).isEqualTo(first);
+        assertThat(buyer.get(cash,200).get("status").asString()).isEqualTo("CASH_DUE");
+        assertThat(buyer.get(path,200).get("holdFlag").asBoolean()).isTrue();
+        buyer.post(path+"/confirm-completion",Map.of("expectedVersion",4),409);
+        provider.post(cash+"/report",Map.of("expectedVersion",0,"reportedCentavos",price),409);
+        buyer.get("/admin/disputes/"+first,403);
+        assertThat(support.get("/admin/disputes?status=OPEN",200).toString()).contains(first);
+        resolveDispute(support,first);
+        assertThat(buyer.get(path,200).get("holdFlag").asBoolean()).isFalse();
+        assertThat(buyer.get(cash,200).get("version").asLong()).isZero();
+
+        provider.post(cash+"/report",Map.of("expectedVersion",0,"reportedCentavos",price),200);
+        buyer.post(path+"/confirm-completion",Map.of("expectedVersion",5),200);
+        buyer.post(cash+"/confirm",V1,200);
+        provider.post(cash+"/dispute",cashInput,409);
+        cashInput.put("expectedVersion",2);
+        other.post(cash+"/dispute",cashInput,404);
+        String second=id(provider.post(cash+"/dispute",cashInput,201));
+        assertThat(buyer.get(path,200).get("holdFlag").asBoolean()).isTrue();
+        assertThat(buyer.get(cash,200).get("status").asString()).isEqualTo("CASH_DISPUTED");
+        buyer.post(reviews,review,409);
+        resolveDispute(support,second);
+        var completed=buyer.get(path,200);
+        assertThat(completed.get("holdFlag").asBoolean()).isFalse();
+        assertThat(completed.get("status").asString()).isEqualTo("COMPLETED");
+        assertThat(completed.get("allowedActions").toString()).contains("REVIEW");
+        assertThat(provider.get(path,200).get("allowedActions").toString()).doesNotContain("REVIEW");
+        var visitor=api.new Browser();
+        String publicProvider="/providers/"+booked.get("providerId").asString();
+        assertThat(visitor.get(publicProvider,200).get("averageRating").isNull()).isTrue();
+        assertThat(visitor.get(publicProvider+"/reviews",200).get("items").isEmpty()).isTrue();
+        assertThat(buyer.get(cash,200).get("status").asString()).isEqualTo("CASH_DISPUTED");
+        provider.post(reviews,review,403);
+        other.post(reviews,review,404);
+        buyer.post(reviews,Map.of("rating",6),400);
+        buyer.post(reviews,Map.of("rating",4,"comment","x".repeat(1001)),400);
+        var reviewKey=UUID.randomUUID();
+        var posted=buyer.write("POST",reviews,review,reviewKey,201);
+        assertThat(posted.get("reviewerDisplayName").asString()).isEqualTo("Verified customer");
+        assertThat(posted.toString()).doesNotContain(id(buyer.get("/me",200)),PRIVATE,NOTE);
+        assertThat(buyer.write("POST",reviews,review,reviewKey,201)).isEqualTo(posted);
+        buyer.post(reviews,review,409);
+        assertThat(buyer.get(path,200).get("allowedActions").toString()).doesNotContain("REVIEW");
+        assertThat(visitor.get(publicProvider+"/reviews",200).at("/items/0")).isEqualTo(posted);
+        var rated=visitor.get(publicProvider,200);
+        assertThat(rated.get("reviewCount").asInt()).isEqualTo(1);
+        assertThat(rated.get("averageRating").asDouble()).isEqualTo(4);
+        api.time().at(Instant.parse(secondStart));
+        provider=anotherSession(provider);
+        buyer=anotherSession(buyer);
+        provider.post(otherPath+"/start",V1,200);
+        provider.post(otherPath+"/request-completion",Map.of("expectedVersion",2,"note","Work finished"),200);
+        buyer.post(otherPath+"/confirm-completion",Map.of("expectedVersion",3),200);
+        buyer.get(otherPath+"/cash",503);
+        var otherReview=buyer.post(otherPath+"/reviews",Map.of("rating",3),201);
+        assertThat(visitor.get(publicProvider,200).get("averageRating").asDouble()).isEqualTo(3.5);
+        support=api.admin("ADMIN_SUPPORT");
+        String moderation="/admin/reviews/"+id(posted);
+        var hide=Map.of("expectedVersion",0,"reason","Investigate a reported comment");
+        other=anotherSession(other);
+        other.get("/admin/reviews",403);
+        other.post(moderation+"/hide",hide,403);
+        anotherSession(support).get("/admin/reviews",403);
+        String hold=id(buyer.post(cases,input,201));
+        support.post(moderation+"/hide",hide,409);
+        resolveDispute(support,hold);
+        assertThat(support.post(moderation+"/hide",hide,200).get("visibility").asString()).isEqualTo("HIDDEN");
+        assertThat(support.get("/admin/reviews?visibility=HIDDEN",200).toString()).contains(id(posted),"Investigate a reported comment");
+        var visible=visitor.get(publicProvider+"/reviews",200).get("items");
+        assertThat(visible.size()).isEqualTo(1);
+        assertThat(id(visible.get(0))).isEqualTo(id(otherReview));
+        assertThat(visitor.get(publicProvider,200).get("averageRating").asDouble()).isEqualTo(3);
+        assertThat(buyer.get(path,200).get("allowedActions").toString()).doesNotContain("REVIEW");
+        var restore=Map.of("expectedVersion",1,"reason","Review confirmed after investigation");
+        support.post(moderation+"/restore",Map.of("expectedVersion",0,"reason","Stale moderation"),409);
+        assertThat(support.post(moderation+"/restore",restore,200).get("comment").asString()).isEqualTo(posted.get("comment").asString());
+        assertThat(visitor.get(publicProvider,200).get("averageRating").asDouble()).isEqualTo(3.5);
+        assertThat(visitor.get(publicProvider+"/reviews",200).toString()).doesNotContain("moderationReason","Investigate a reported comment",
+            "Review confirmed after investigation",PRIVATE);
+        assertThat(api.owner().queryForList("SELECT reason FROM operations.audit_log WHERE target_type='REVIEW' AND target_id=?::uuid",
+            String.class,id(posted))).containsExactlyInAnyOrder("Investigate a reported comment","Review confirmed after investigation");
+        assertThat(api.owner().queryForList("SELECT reason FROM operations.audit_log WHERE action='DISPUTE_RESOLVED' AND target_id=?::uuid",
+                String.class,second)).containsExactly("Participants were contacted; no payment correction");
+    }
+
+    private void resolveDispute(Browser support,String id) throws Exception {
+        String path="/admin/disputes/"+id;
+        var detail=support.get(path,200);
+        assertThat(detail.at("/booking/holdFlag").asBoolean()).isTrue();
+        assertThat(detail.toString()).doesNotContain(PRIVATE);
+        assertThat(support.post(path+"/start-review",V0,200).get("status").asString()).isEqualTo("IN_REVIEW");
+        var outcome="Participants were contacted; no payment correction";
+        support.post(path+"/resolve",Map.of("expectedVersion",0,"resolution",outcome),409);
+        var resolution=Map.of("expectedVersion",1,"resolution",outcome);
+        var key=UUID.randomUUID();
+        assertThat(support.write("POST",path+"/resolve",resolution,key,200).get("status").asString()).isEqualTo("RESOLVED");
+        assertThat(support.write("POST",path+"/resolve",resolution,key,200).get("version").asLong()).isEqualTo(2);
+    }
+
+        void communication() throws Exception {
+        var provider=provider();
+        var outsider=api.new Browser().active();
+        var support=api.admin("ADMIN_SUPPORT");
+        String booking=id(customer.post(BOOKINGS,direct(offer(provider,true),address,start),201));
+        var scope=Map.of("bookingId",booking);
+        outsider.post("/conversations",scope,404);
+        customer.write("POST","/conversations",scope,null,400);
+        String thread=id(customer.post("/conversations",scope,201));
+        assertThat(id(provider.post("/conversations",scope,201))).isEqualTo(thread);
+        String path="/conversations/"+thread;
+        outsider.get(path,404);
+        outsider.get(path+"/messages",404);
+        outsider.post(path+"/read",Map.of("lastReadMessageId",UUID.randomUUID()),404);
+        UUID clientMessage=UUID.randomUUID();
+        var firstInput=Map.of("body","First coordination note","clientMessageId",clientMessage);
+        UUID retry=UUID.randomUUID();
+        String first=id(customer.write("POST",path+"/messages",firstInput,retry,201));
+        assertThat(id(customer.write("POST",path+"/messages",firstInput,retry,201))).isEqualTo(first);
+        assertThat(id(customer.post(path+"/messages",firstInput,201))).isEqualTo(first);
+        customer.post(path+"/messages",Map.of("body","Changed note","clientMessageId",clientMessage),409);
+        outsider.post(path+"/messages",firstInput,404);
+        String second=id(customer.post(path+"/messages",chat("Second coordination note"),201));
+        String answer=id(provider.post(path+"/messages",chat("Provider response"),201));
+        assertThat(provider.get(path,200).path("unreadCount").asInt()).isEqualTo(2);
+        var latest=provider.get(path+"/messages?limit=1",200);
+        assertThat(id(latest.at("/items/0"))).isEqualTo(answer);
+        assertThat(id(provider.get(path+"/messages?limit=1&cursor="+latest.path("nextCursor").asString(),200).at("/items/0"))).isEqualTo(second);
+        var poll=provider.get(path+"/messages?afterId="+first,200);
+        assertThat(id(poll.at("/items/0"))).isEqualTo(second);
+        assertThat(id(poll.at("/items/1"))).isEqualTo(answer);
+        provider.get(path+"/messages?afterId="+UUID.randomUUID(),404);
+        provider.get(path+"/messages?afterId="+first+"&cursor="+latest.path("nextCursor").asString(),400);
+        provider.post(path+"/read",Map.of("lastReadMessageId",answer),204);
+        provider.post(path+"/read",Map.of("lastReadMessageId",first),204);
+        assertThat(provider.get(path,200).path("unreadCount").asInt()).isZero();
+        assertThat(customer.get(path,200).path("unreadCount").asInt()).isEqualTo(1);
+
+        var report=Map.of("messageId",first,"reason","Synthetic safety concern");
+        customer.post(path+"/reports",report,404);
+        outsider.post(path+"/reports",report,404);
+        String reportId=id(provider.post(path+"/reports",report,201));
+        support.get("/admin/message-reports/"+reportId,404);
+        ops.write("PUT","/admin/message-reports/"+reportId+"/assignment",Map.of("assigneeId",id(support.get("/me",200))),null,204);
+        ops.get("/admin/message-reports/"+reportId,403);
+        assertThat(support.get("/admin/message-reports/"+reportId,200).path("body").asString()).isEqualTo("First coordination note");
+        assertThat(api.owner().queryForObject("SELECT count(*) FROM operations.audit_log WHERE target_id=?::uuid AND action LIKE 'MESSAGE_REPORT_%'",
+            Integer.class,reportId)).isEqualTo(2);
+
+        String job=id(customer.post(JOBS,Map.of("categoryId",category,"addressId",address,"description","Quote discussion",
+            "windowStart",start,"windowEnd",day+"T04:00:00Z"),201));
+        String providerId=id(provider.get("/providers/me/profile",200));
+        var quoteScope=Map.of("requestId",job,"providerId",providerId);
+        customer.post("/conversations",quoteScope,404);
+        var quote=provider.post(JOBS+"/"+job+"/quotes",Map.of("offeringId",offer(provider,false),"amountCentavos",20000,
+            "scope","Agreed service scope","startAt",start,"endAt",end),201);
+        String quoteThread="/conversations/"+id(customer.post("/conversations",quoteScope,201));
+        provider.write("PUT",path+"/block",Map.of("blocked",true),null,200);
+        customer.post(quoteThread+"/messages",chat("Blocked in a different thread"),409);
+        customer.write("PUT",quoteThread+"/block",Map.of("blocked",false),null,200);
+        provider.post(path+"/messages",chat("Also blocked on this side"),409);
+        assertThat(provider.get(path+"/messages",200).path("items").size()).isEqualTo(3);
+        provider.write("PUT",quoteThread+"/block",Map.of("blocked",false),null,200);
+        customer.post(quoteThread+"/messages",chat("Question about the quote"),201);
+        customer.post(BOOKINGS+"/"+booking+"/cancel",REASON,200);
+        var booked=customer.post("/quotes/"+id(quote)+"/accept",ACCEPT,200);
+        var newThread=customer.post("/conversations",Map.of("bookingId",id(booked)),201);
+        assertThat(newThread.path("previousConversationId").asString()).isEqualTo(quoteThread.substring("/conversations/".length()));
+        assertThat(customer.get("/conversations/"+id(newThread)+"/messages",200).path("items").size()).isZero();
+        assertThat(provider.get(quoteThread,200).path("readOnly").asBoolean()).isTrue();
+        provider.post(quoteThread+"/messages",chat("Closed quote"),409);
+        assertThat(customer.get(path,200).path("readOnly").asBoolean()).isTrue();
+        customer.post(path+"/messages",chat("Closed booking"),409);
+        assertThat(db.queryForList("SELECT payload_json::text FROM messaging.outbox WHERE event_type='MessageSent'",String.class))
+            .allSatisfy(payload -> assertThat(payload).startsWith("{\"messageId\":").doesNotContain("coordination","example.test",PRIVATE));
+        }
+
+        private static Map<String,Object> chat(String text) { return Map.of("body",text,"clientMessageId",UUID.randomUUID()); }
+
+        void delivery(Path directory) throws Exception {
+        var provider=provider();
+        var stranger=api.new Browser().active();
+        UUID customerId=UUID.fromString(id(customer.get("/me",200)));
+        String booking=id(customer.post(BOOKINGS,direct(offer(provider,true),address,start),201));
+        provider.post(BOOKINGS+"/"+booking+"/accept",V0,200);
+        UUID confirmed=event(booking,"BookingConfirmed");
+        db.update("UPDATE messaging.outbox SET next_attempt_at=now()+interval '1 day' WHERE event_id=?",confirmed);
+        customer.post(BOOKINGS+"/"+booking+"/cancel",Map.of("expectedVersion",1,"reason","Synthetic cancellation"),200);
+        UUID cancelled=event(booking,"BookingCancelled");
+        var mailbox=directory.resolve("mail");
+        var env=new MockEnvironment().withProperty("app.public-base-url","http://localhost")
+            .withProperty("APP_LOCAL_MAIL_DIR",mailbox.toString()).withProperty("app.env","local");
+        var worker=DeliveryFixture.notices(api.context,env);
+
+        Files.createFile(mailbox);
+        drain(worker);
+        assertThat(eventStatus(cancelled)).isEqualTo("PENDING");
+        assertThat(db.queryForList("SELECT status FROM messaging.delivery_receipts WHERE event_id=? AND channel='LOCAL_MAIL'",
+            String.class,cancelled)).containsExactly("FAILED","FAILED");
+        var inbox=customer.get("/notifications?unread=true",200);
+        assertThat(inbox.toString()).doesNotContain(PRIVATE,NOTE,"Synthetic cancellation",customer.email);
+        String notice=id(inbox.at("/items/0"));
+        stranger.post("/notifications/"+notice+"/read",null,404);
+        customer.post("/notifications/"+notice+"/read",null,204);
+        customer.post("/notifications/"+notice+"/read",null,204);
+        assertThat(customer.get("/notifications?unread=true",200).path("items").size()).isZero();
+
+        Files.delete(mailbox);
+        DeliveryFixture.captureBeforeAcknowledging(env,confirmed,customerId,customer.email);
+        Path alreadyCaptured=mailbox.resolve(confirmed+"-"+customerId+".eml");
+        var capturedAt=Files.getLastModifiedTime(alreadyCaptured);
+        db.update("""
+            UPDATE messaging.outbox SET status='PROCESSING',lease_until=now()-interval '1 second',next_attempt_at=now(),attempts=1,
+                version=version+1 WHERE event_id=?
+            """,confirmed);
+        db.update("UPDATE messaging.outbox SET next_attempt_at=now()-interval '1 second' WHERE event_id=?",cancelled);
+        try (var pool=Executors.newVirtualThreadPerTaskExecutor()) {
+            var first=pool.submit(worker::deliver);
+            var second=pool.submit(worker::deliver);
+            first.get(10,TimeUnit.SECONDS); second.get(10,TimeUnit.SECONDS);
+        }
+        assertThat(eventStatus(confirmed)).isEqualTo("SENT");
+        assertThat(eventStatus(cancelled)).isEqualTo("SENT");
+        assertThat(Files.getLastModifiedTime(alreadyCaptured)).isEqualTo(capturedAt);
+        assertThat(Files.readString(alreadyCaptured)).contains("/notifications")
+            .doesNotContain(PRIVATE,NOTE,"Original scope","Synthetic cancellation");
+        assertThat(db.queryForObject("SELECT count(*) FROM messaging.notifications WHERE event_id IN (?,?)",Integer.class,
+            confirmed,cancelled)).isEqualTo(4);
+        assertThat(db.queryForObject("SELECT count(*) FROM messaging.delivery_receipts WHERE event_id IN (?,?) AND status='SENT'",
+            Integer.class,confirmed,cancelled)).isEqualTo(8);
+        var ordered=customer.get("/notifications?limit=1",200);
+        assertThat(ordered.at("/items/0/type").asString()).isEqualTo("BookingCancelled");
+        assertThat(ordered.at("/items/0/resourceType").asString()).isEqualTo("BOOKING");
+        assertThat(provider.get("/notifications?limit=1",200).at("/items/0/resourceType").asString()).isEqualTo("PROVIDER_BOOKING");
+        assertThat(ordered.at("/items/0/readAt").isString()).isTrue();
+        assertThat(customer.get("/notifications?cursor="+ordered.path("nextCursor").asString(),200).at("/items/0/type").asString())
+            .isEqualTo("BookingConfirmed");
+        assertThat(customer.get(BOOKINGS+"/"+booking,200).path("status").asString()).isEqualTo("CANCELLED");
+
+        Path broken=directory.resolve("broken");
+        Files.createFile(broken);
+        String second=id(customer.post(BOOKINGS,direct(offer(provider,true),address,start),201));
+        provider.post(BOOKINGS+"/"+second+"/accept",V0,200);
+        UUID terminal=event(second,"BookingConfirmed");
+        db.update("UPDATE messaging.outbox SET attempts=5 WHERE event_id=?",terminal);
+        drain(DeliveryFixture.notices(api.context,env.withProperty("APP_LOCAL_MAIL_DIR",broken.toString())));
+        assertThat(eventStatus(terminal)).isEqualTo("DEAD");
+        assertThat(db.queryForObject("SELECT last_error_code FROM messaging.outbox WHERE event_id=?",String.class,terminal))
+            .isEqualTo("DELIVERY_FAILED");
+        }
+
+        private void drain(com.omnexa.gawamo.messaging.internal.NoticeWorker worker) {
+        for (int batch=0;batch<32;batch++) {
+            if (db.queryForObject("""
+                SELECT count(*) FROM messaging.outbox WHERE status='PENDING' AND event_type NOT IN ('VERIFY_EMAIL','RESET_PASSWORD')
+                AND next_attempt_at<=now()
+                """,Integer.class)==0) return;
+            worker.deliver();
+        }
+        throw new AssertionError("Notification queue did not drain");
+        }
+
+        private UUID event(String aggregate,String type) {
+        return db.queryForObject("SELECT event_id FROM messaging.outbox WHERE aggregate_id=?::uuid AND event_type=?",UUID.class,aggregate,type);
+        }
+
+        private String eventStatus(UUID event) {
+        return db.queryForObject("SELECT status FROM messaging.outbox WHERE event_id=?",String.class,event);
+        }
+
     void browser(String password) throws Exception {
         var provider=provider();
         var alternative=provider();
         String fixed=offer(provider,true);
         offer(provider,false);
         offer(alternative,false);
+        String alternateFixed=offer(alternative,true);
+        String alternateProfile=id(alternative.get("/providers/me/profile",200));
+        Browser support;
+        api.time().at(Instant.parse(start));
+        try { support=api.admin("ADMIN_SUPPORT"); }
+        finally { api.time().reset(); }
         var input=api.json.writeValueAsBytes(Map.of("customer",customer.email,"provider",provider.email,
-                "alternative",alternative.email,"password",password,"fixed",fixed,"category",category,"day",day.toString()));
-        var process=new ProcessBuilder("node","tests/booking.mjs").directory(new java.io.File("../web"))
-            .redirectErrorStream(true).start();
+            "alternative",alternative.email,"password",password,"fixed",fixed,"category",category,"day",day.toString(),
+            "supportSession",support.cookie,"alternateFixed",alternateFixed,"alternateProfile",alternateProfile));
+        var launcher=new ProcessBuilder("node","tests/booking.mjs").directory(new java.io.File("../web")).redirectErrorStream(true);
+        launcher.environment().put("BOOKING_WEB_ORIGIN",IdentityIT.ORIGIN);
+        var process=launcher.start();
+        var notices=api.context.getBean(com.omnexa.gawamo.messaging.internal.NoticeWorker.class);
+        var cash=api.context.getBean(CashEventWorker.class);
+        var delivery=Executors.newSingleThreadScheduledExecutor();
+        delivery.scheduleWithFixedDelay(notices::deliver,0,200,TimeUnit.MILLISECONDS);
         try {
             try (var stdin=process.getOutputStream()) { stdin.write(input); }
             var output=process.inputReader();
-            var logs=CompletableFuture.supplyAsync(() -> output.lines().toList());
+            var logs=CompletableFuture.supplyAsync(() -> output.lines().map(line -> {
+                if (line.equals("Begin cash reconciliation")) {
+                    delivery.scheduleWithFixedDelay(cash::deliver,0,200,TimeUnit.MILLISECONDS);
+                }
+                if (line.equals("Advance to booking start")) api.time().at(Instant.parse(start));
+                return line;
+            }).toList());
             assertThat(process.waitFor(2,TimeUnit.MINUTES)).isTrue();
             assertThat(process.exitValue()).as(String.join("%n",logs.get(5,TimeUnit.SECONDS))).isZero();
         } finally {
+            delivery.shutdownNow();
+            assertThat(delivery.awaitTermination(5,TimeUnit.SECONDS)).isTrue();
             process.destroy();
         }
     }
@@ -227,6 +654,92 @@ final class BookingChecks {
 
     private Map<String,Object> bid(String offer,int price) {
         return new HashMap<>(Map.of("offeringId",offer,"amountCentavos",price,"scope","Windows only","startAt",start,"endAt",end));
+    }
+
+    void completionLifecycle() throws Exception {
+        var directProvider=provider();
+        var quoteProvider=provider();
+        String fixedOffer=offer(directProvider,true);
+        String directPath=BOOKINGS+"/"+id(customer.post(BOOKINGS,direct(fixedOffer,address,start),201));
+        directProvider.post(directPath+"/accept",V0,200);
+        var nextRequest=direct(fixedOffer,address,day+"T02:00:00Z");
+        String pendingPath=BOOKINGS+"/"+id(customer.post(BOOKINGS,nextRequest,201));
+        assertThat(directProvider.get(pendingPath,200).get("allowedActions").toString()).contains("ACCEPT");
+        var profile=directProvider.get("/providers/me/profile",200);
+        String providerPath="/providers/"+id(profile);
+        var visitor=api.new Browser();
+        visitor.get(providerPath,200);
+        ops.post("/admin"+providerPath+"/suspend",Map.of("expectedVersion",profile.get("version").asLong(),
+            "reason","Synthetic existing-work safety check"),200);
+        visitor.get(providerPath,404);
+        customer.post(BOOKINGS,nextRequest,404);
+        assertThat(directProvider.get(pendingPath,200).get("allowedActions").toString()).doesNotContain("ACCEPT");
+        directProvider.post(pendingPath+"/accept",V0,409);
+        String quoteOffer=offer(quoteProvider,false);
+        String quote=id(quoteProvider.post(job(customer,address)+"/quotes",bid(quoteOffer,22500),201));
+        var quoted=customer.post("/quotes/"+quote+"/accept",ACCEPT,200);
+        String quotePath=BOOKINGS+"/"+id(quoted);
+
+        api.time().at(Instant.parse(start).minusSeconds(1));
+        directProvider=anotherSession(directProvider);
+        quoteProvider=anotherSession(quoteProvider);
+        var buyer=anotherSession(customer);
+        assertThat(directProvider.get(directPath,200).get("allowedActions").toString()).doesNotContain("START");
+        directProvider.post(directPath+"/start",V1,409);
+        api.time().at(Instant.parse(start));
+        finishBooking(buyer,directProvider,directPath,1);
+        finishBooking(buyer,quoteProvider,quotePath,quoted.get("version").asInt());
+    }
+
+    private void finishBooking(Browser buyer,Browser provider,String path,int version) throws Exception {
+        var expected=Map.of("expectedVersion",version);
+        var booking=UUID.fromString(path.substring(path.lastIndexOf('/')+1));
+        assertThat(provider.get(path,200).get("allowedActions").toString()).contains("START");
+        buyer.post(path+"/start",expected,403);
+        var key=UUID.randomUUID();
+        assertThat(provider.write("POST",path+"/start",expected,key,200).get("status").asString()).isEqualTo("IN_PROGRESS");
+        assertThat(provider.write("POST",path+"/start",expected,key,200).get("version").asInt()).isEqualTo(version+1);
+        buyer.post(path+"/cancel",Map.of("expectedVersion",version+1,"reason","Cannot cancel started work"),409);
+        assertThat(provider.get(path,200).toString()).contains(PRIVATE,"REQUEST_COMPLETION");
+        var requested=provider.post(path+"/request-completion",Map.of("expectedVersion",version+1,"note","Work finished"),200);
+        assertThat(requested.get("status").asString()).isEqualTo("COMPLETION_REQUESTED");
+        assertThat(requested.get("history").toString()).contains("Work finished");
+        assertThat(db.queryForObject("SELECT active FROM booking.reservations WHERE booking_id=?",Boolean.class,booking)).isTrue();
+        long price=requested.get("priceCentavos").asLong();
+        String cash=path+"/cash";
+        var report=Map.of("expectedVersion",0,"reportedCentavos",price);
+        var history=api.owner();
+        Long before=history.queryForObject("SELECT count(*) FROM payments.cash_history WHERE booking_id=?",Long.class,booking);
+        buyer.post(cash+"/report",report,403);
+        var reportKey=UUID.randomUUID();
+        assertThat(provider.write("POST",cash+"/report",Map.of("expectedVersion",0,"reportedCentavos",price+1),reportKey,409)
+            .get("code").asString()).isEqualTo("CASH_AMOUNT_MISMATCH");
+        assertThat(history.queryForObject("SELECT count(*) FROM payments.cash_history WHERE booking_id=?",Long.class,booking))
+            .isEqualTo(before);
+        assertThat(provider.write("POST",cash+"/report",report,reportKey,200).get("status").asString()).isEqualTo("CASH_REPORTED");
+        assertThat(provider.write("POST",cash+"/report",report,reportKey,200).get("version").asLong()).isEqualTo(1);
+        buyer.post(cash+"/confirm",V1,409);
+        var acknowledgement=Map.of("expectedVersion",version+2);
+        provider.post(path+"/confirm-completion",acknowledgement,403);
+        api.owner().update("UPDATE booking.bookings SET hold_flag=true WHERE id=?",booking);
+        try {
+            assertThat(buyer.get(path,200).get("allowedActions").size()).isZero();
+            buyer.post(path+"/confirm-completion",acknowledgement,409);
+        } finally {
+            api.owner().update("UPDATE booking.bookings SET hold_flag=false WHERE id=?",booking);
+        }
+        assertThat(buyer.get(path,200).get("allowedActions").toString()).contains("CONFIRM_COMPLETION");
+        assertThat(buyer.post(path+"/confirm-completion",acknowledgement,200).get("status").asString()).isEqualTo("COMPLETED");
+        provider.post(cash+"/confirm",V1,403);
+        assertThat(buyer.post(cash+"/confirm",V0,409).get("code").asString()).isEqualTo("STALE_VERSION");
+        var confirmKey=UUID.randomUUID();
+        assertThat(buyer.write("POST",cash+"/confirm",V1,confirmKey,200).get("status").asString()).isEqualTo("CASH_CONFIRMED");
+        assertThat(buyer.write("POST",cash+"/confirm",V1,confirmKey,200).get("version").asLong()).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT active FROM booking.reservations WHERE booking_id=?",Boolean.class,booking)).isFalse();
+        assertThat(db.queryForList("SELECT event_type FROM messaging.outbox WHERE aggregate_id=? AND event_type IN ('BookingStarted','BookingCompletionRequested','BookingCompleted')",
+            String.class,booking)).containsExactlyInAnyOrder("BookingStarted","BookingCompletionRequested","BookingCompleted");
+        assertThat(db.queryForList("SELECT to_status FROM booking.booking_history WHERE booking_id=? AND version>? ORDER BY version",
+            String.class,booking,version)).containsExactly("IN_PROGRESS","COMPLETION_REQUESTED","COMPLETED");
     }
 
     void quotes() throws Exception {

@@ -54,6 +54,13 @@ Structured JSON logs: correlation/request ID, route/status, time, actor/aggregat
 Backups: daily encrypted PostgreSQL backups plus private object store backup/versioning to independent storage. Confirm the proposed 30-day retention with the owner before real data. Test restore on staging monthly and before launch. Verify checksums, migrations and sample sanitized record/file integrity. Record RPO actual backup age and RTO elapsed. Test failure recovery and restore in staging only. Rotate secrets with rollback; admin recovery/emergency access documented and audited.
 Runbooks: incident, notification retry (dead letter authorized), backup/restore, account disable, provider suspension, payment disputes, privacy requests, DNS/cert expiry, escalation contact. Document actual commands from implemented infra, not guesses.
 
+### P06 notification recovery
+
+- Start with `messaging.outbox`: inspect event ID/type, status, attempt count, lease expiry and `last_error_code`. Compare `messaging.delivery_receipts` by event/channel/recipient ID. Do not export payload bodies, mail files, addresses or credentials into an incident record.
+- Claims expire after 60 seconds. A new claim increments the version; an expired or stale worker cannot acknowledge it. Transient failure schedules exponential retry. The sixth failed attempt makes the event `DEAD`. An in-app notice may already be available when local mail fails. Check the per-channel receipt before treating delivery as missing.
+- For local capture failures, verify local mode, a private `APP_LOCAL_MAIL_DIR`, permissions and disk capacity. `APP_OUTBOX_ENABLED=false` pauses scheduled notification processing, not the identity-mail worker. The catcher has no production relay or marketing transport. Never send local captures to recipients.
+- Replay only with explicit operator authorization and an incident/audit record. After correcting the cause, use privileged, reviewed maintenance to move only the selected `DEAD` notice event back to `PENDING`, clear its lease and error, reset the retry budget, make it due now and increment its version in the same transaction. Preserve event IDs, inbox rows, `SENT` receipts and existing captures. Do not replay identity verification/reset events by this procedure. Verify the reprocessed event and per-channel receipts; document the outcome without copying user content.
+
 ## Launch checklist (go/no-go)
 - Owner approves name/domain, target categories/credential policy, terms/privacy/PIA, cancellation/disputes, provider/customer support and fee disclosures; no regulatory/legal claim without review.
 - Pilot participants real opted-in verified providers, no fake reviews/prices, legitimate listings. Support/admin staff and tested access control/MFA.

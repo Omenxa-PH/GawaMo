@@ -150,11 +150,11 @@ try {
   await server.listen();
   for (let retry = 0; retry < 50 && !(await fetch(production).catch(() => null)); retry++) await delay(100);
   assert.equal(next.exitCode, null);
-  const probes = new Set([...Object.values(stories), "/preview", "/admin", "/provider", "/tests/preview", "/6419128.webp"]);
+  const probes = new Set([...Object.values(stories), "/messages", "/notifications", "/preview", "/admin", "/provider", "/tests/preview", "/6419128.webp"]);
   probes.delete("/");
   for (const route of probes) {
     const response = await fetch(production + route);
-    const implemented = ["/book/sample", "/book/sample?conflict", "/requests/sample", "/provider/requests",
+    const implemented = ["/book/sample", "/book/sample?conflict", "/requests/sample", "/provider/requests", "/messages", "/messages/sample", "/notifications",
       "/provider/calendar", "/login", "/services", "/admin", "/provider", "/admin/verifications", "/admin/verifications/A"];
     assert.equal(response.status, implemented.includes(route) ? 200 : 404, route);
     assert.doesNotMatch(await response.text(), /Design preview|Studio A|Application A/);

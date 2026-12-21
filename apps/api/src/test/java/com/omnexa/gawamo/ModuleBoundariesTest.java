@@ -20,7 +20,7 @@ class ModuleBoundariesTest {
             "providers", Set.of("identity"),
             "catalog", Set.of("providers"),
             "booking", Set.of("identity", "providers", "catalog"),
-            "messaging", Set.of("booking", "identity"),
+            "messaging", Set.of("booking", "identity", "providers", "payments"),
             "payments", Set.of("booking", "identity"),
             "trust", Set.of("booking", "identity"));
 

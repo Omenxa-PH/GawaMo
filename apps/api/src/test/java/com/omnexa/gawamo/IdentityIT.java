@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.transaction.support.TransactionTemplate;
-import com.omnexa.gawamo.messaging.internal.MailWorker;
+import com.omnexa.gawamo.messaging.internal.DeliveryFixture;
 import java.net.http.*;
 import java.time.*;
 import java.util.*;
@@ -41,9 +41,10 @@ import static org.assertj.core.api.Assertions.*;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT,properties={
         "server.port=${booking.browser.port:0}","app.booking.worker-enabled=false","APP_ENV=test",
-        "APP_PUBLIC_BASE_URL="+IdentityIT.ORIGIN,"management.server.port=0","APP_SESSION_COOKIE_SECURE=false"})
+        "APP_PUBLIC_BASE_URL=http://127.0.0.1:${booking.browser.web.port:3175}","management.server.port=0","APP_SESSION_COOKIE_SECURE=false","APP_OUTBOX_ENABLED=false",
+        "app.cash.worker-enabled=false"})
 class IdentityIT {
-    static final String ORIGIN="http://127.0.0.1:3175";
+    static final String ORIGIN="http://127.0.0.1:"+System.getProperty("booking.browser.web.port","3175");
     private static final String RUNTIME=Secrets.token(), MIGRATION=Secrets.token(), STORE=Secrets.token();
     private static final String MFA_KEY=Base64.getEncoder().encodeToString(Secrets.random(32));
     private static final String MAIL_KEY=Base64.getEncoder().encodeToString(Secrets.random(32));
@@ -78,6 +79,12 @@ class IdentityIT {
         var v4=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
                 .defaultSchema("foundation").target("4").load();
         assertThat(v4.migrate().migrationsExecuted).isEqualTo(1);
+        var v5=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+            .defaultSchema("foundation").target("5").load();
+        assertThat(v5.migrate().migrationsExecuted).isEqualTo(1);
+        var v6=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+            .defaultSchema("foundation").target("6").load();
+        assertThat(v6.migrate().migrationsExecuted).isEqualTo(1);
         p.add("APP_DB_URL",postgres::getJdbcUrl);
         p.add("APP_DB_USER",() -> "gawamo_runtime");
         p.add("APP_DB_PASSWORD",() -> RUNTIME);
@@ -104,6 +111,7 @@ class IdentityIT {
     @Autowired MailTokens tokens;
     @Autowired Flyway flyway;
     @Autowired TransactionTemplate tx;
+    @Autowired org.springframework.context.ApplicationContext context;
 
     JdbcTemplate owner() {
         return new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION));
@@ -205,7 +213,7 @@ class IdentityIT {
 
     @Test @Order(1)
     void upgradeSessionCsrfTokensThrottleAndRevocation() throws Exception {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         var b=new Browser();
         b.bootstrap();
@@ -306,9 +314,9 @@ class IdentityIT {
                 Boolean.class,UUID.fromString(badInput.get("challengeId")))).isTrue();
         var challenge=b.post("/auth/admin-mfa/challenge",null,200);
         var previous=b.cookie;
-        if (Instant.now().getEpochSecond()%30 == 29) Thread.sleep(1100);
+        if (time().instant().getEpochSecond()%30 == 29) Thread.sleep(1100);
         String code=new TimeBasedOneTimePasswordGenerator().generateOneTimePasswordString(
-                new SecretKeySpec(secret,"HmacSHA1"),Instant.now(),Locale.ROOT);
+            new SecretKeySpec(secret,"HmacSHA1"),time().instant(),Locale.ROOT);
         var answer=Map.of("challengeId",challenge.get("challengeId").asString(),"code",code);
         b.post("/auth/admin-mfa/verify",answer,200);
         assertThat(b.cookie).isNotEqualTo(previous);
@@ -464,16 +472,18 @@ class IdentityIT {
         var mailbox=dir.resolve("mail");
         var config=new MockEnvironment().withProperty("app.public-base-url","http://localhost")
                 .withProperty("APP_LOCAL_MAIL_DIR",mailbox.toString()).withProperty("app.env","prod");
-        new MailWorker(tokens,db,tx,config).deliver();
+        DeliveryFixture.identity(tokens,db,tx,config).deliver();
         assertThat(Files.exists(mailbox)).isFalse();
         assertThat(db.queryForObject("SELECT attempts"+where,Integer.class,tokenId)).isZero();
-        var worker=new MailWorker(tokens,db,tx,config.withProperty("app.env","local"));
+        var worker=DeliveryFixture.identity(tokens,db,tx,config.withProperty("app.env","local"));
         Files.createFile(mailbox); // Simulate a broken mailbox on the first attempt.
-        for (int i=0;i<5;i++) worker.deliver();
+        String due="UPDATE messaging.outbox SET next_attempt_at=TIMESTAMPTZ '1970-01-01 00:00:00+00' WHERE aggregate_id=?";
+        db.update(due,tokenId);
+        worker.deliver();
         assertThat(db.queryForObject("SELECT last_error_code"+where,String.class,tokenId)).isEqualTo("DELIVERY_FAILED");
         assertThat(tokens.read(tokenId)).isPresent();
         Files.delete(mailbox);
-        db.update("UPDATE messaging.outbox SET next_attempt_at=now() WHERE aggregate_id=?",tokenId);
+        db.update(due,tokenId);
         worker.deliver();
         assertThat(db.queryForObject("SELECT status"+where,String.class,tokenId)).isEqualTo("SENT");
         assertThat(tokens.read(tokenId)).isEmpty();
@@ -695,11 +705,35 @@ class IdentityIT {
     void bookingClockBoundaries() throws Exception { new BookingChecks(this).timeBoundaries(); }
 
     @Test @Order(5)
+    void bookingCompletionLifecycle() throws Exception { new BookingChecks(this).completionLifecycle(); }
+
+    @Test @Order(5)
     void deadlinesWithoutWorker() throws Exception { new BookingChecks(this).expiry(); }
 
+    @Test @Order(5)
+    void participantCommunication() throws Exception { new BookingChecks(this).communication(); }
+
+    @Test @Order(5)
+    void notificationLeaseRecovery(@TempDir Path directory) throws Exception { new BookingChecks(this).delivery(directory); }
+
+    @Test @Order(5)
+    void cashEventsAndSafeReads() throws Exception { new BookingChecks(this).cashEvents(); }
+
+    @Test @Order(5)
+    void cashCommandGuards() throws Exception { new BookingChecks(this).cashCommands(); }
+
+    @Test @Order(5)
+    void cashAndBookingDisputes() throws Exception { new BookingChecks(this).disputes(); }
+
         @Test @Order(5)
-        @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="booking.browser.port",matches="8080")
+        @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="booking.browser.port",matches="[1-9][0-9]{0,4}")
         void bookingBrowser() throws Exception { new BookingChecks(this).browser(PASSWORD); }
+
+    @Test @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="catalog.preview",matches="verify|serve")
+    void sampleCatalog() throws Exception {
+        CatalogPreview.populate(this);
+        if ("serve".equals(System.getProperty("catalog.preview"))) CatalogPreview.serve(this);
+    }
 
     @Test @Order(6)
     void missingScannerNeverPromotesContent() throws Exception {

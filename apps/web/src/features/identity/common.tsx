@@ -87,7 +87,7 @@ export function useLoad<T>(loader: (signal: AbortSignal) => Promise<T>, key = ""
 
 export function SignOut() {
   const action = useAction();
-  return <div className="stack">{action.feedback}
+  return <div className="stack sign-out">{action.feedback}
     <Button variant="secondary" busy={action.busy} onClick={() => {
       if (window.confirm("Log out of this session?")) void action.run(async () => {
         await write("post", "/auth/logout", undefined);

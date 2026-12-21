@@ -29,6 +29,7 @@ export function explain(error: unknown) {
     case "REQUEST_ALREADY_BOOKED": return "A quote was already accepted for this request. Check your bookings.";
     case "IDEMPOTENCY_CONFLICT": return "This submission differs from the previous one. Check the latest details before trying again.";
     case "STALE_VERSION": return "This record changed. Reload the page before editing it again.";
+    case "CASH_AMOUNT_MISMATCH": return "The amount does not match the booking. No cash report was saved.";
     case "INVALID_TRANSITION": return "This action isn’t available in the current state. Check the details and refresh.";
     case "FILE_TOO_LARGE": return "Choose a file no larger than 10 MB.";
     case "UNSUPPORTED_MEDIA": return "Check the file type and contents, then try again.";

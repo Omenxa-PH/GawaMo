@@ -71,6 +71,21 @@ class BookingController {
         return change(access.verified(),id,key,Bookings.Action.CANCEL,body.expectedVersion(),body.reason(),body);
     }
 
+    @PostMapping("/bookings/{id}/start")
+    Bookings.Detail start(@PathVariable UUID id,@RequestHeader("Idempotency-Key") UUID key,@RequestBody Bookings.Expected body) {
+        return change(access.require("PROVIDER"),id,key,Bookings.Action.START,body.expectedVersion(),null,body);
+    }
+
+    @PostMapping("/bookings/{id}/request-completion")
+    Bookings.Detail requestCompletion(@PathVariable UUID id,@RequestHeader("Idempotency-Key") UUID key,@RequestBody Bookings.Completion body) {
+        return change(access.require("PROVIDER"),id,key,Bookings.Action.REQUEST_COMPLETION,body.expectedVersion(),body.note(),body);
+    }
+
+    @PostMapping("/bookings/{id}/confirm-completion")
+    Bookings.Detail confirmCompletion(@PathVariable UUID id,@RequestHeader("Idempotency-Key") UUID key,@RequestBody Bookings.Expected body) {
+        return change(access.require("CUSTOMER"),id,key,Bookings.Action.CONFIRM_COMPLETION,body.expectedVersion(),null,body);
+    }
+
     private Bookings.Detail change(Actor actor,UUID id,UUID key,Bookings.Action action,Long version,String reason,Object body) {
         return commands.run(actor.id(),"bookings/"+id+"/"+action,key,body,200,
                 () -> bookings.change(actor,id,action,version,reason),ref -> bookings.detail(actor,ref));

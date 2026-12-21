@@ -31,6 +31,9 @@ final class Transitions {
             case "DECLINED" -> "BookingDeclined";
             case "CANCELLED" -> "BookingCancelled";
             case "EXPIRED" -> "BookingExpired";
+            case "IN_PROGRESS" -> "BookingStarted";
+            case "COMPLETION_REQUESTED" -> "BookingCompletionRequested";
+            case "COMPLETED" -> "BookingCompleted";
             default -> throw conflict();
         },id);
     }

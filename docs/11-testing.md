@@ -49,6 +49,24 @@ T02/T03/T16/T17 use synthetic identities and in-memory images, an isolated V1 up
 
 Run the [booking browser command](../README.md#try-local-booking) separately from the default ephemeral-port API run. The opt-in scenario uses the production Next build, real Spring handlers and new synthetic users. It checks login return, direct request, provider queue and confirmation, redaction, a blocked calendar change, cancellation, editing the released slot, competing quotes, acceptance and rejection. The browser runs in UTC while the UI uses Manila time. The scope stops before starting work; no payment, communication, dispute or completion assertions are implied.
 
+## P06 verification scope
+
+T10/T16: `IdentityIT.participantCommunication` covers both scopes, outsider denials, same-ID retry, mismatch rejection, history and poll ordering, monotonic reads, report/assignment boundaries, audited evidence and read-only history. T11: `IdentityIT.notificationLeaseRecovery` checks event-time ordering despite reversed delivery, redacted notices, retry and dead-letter, expired lease reclamation, replay after mail capture and concurrent claim deduplication. Fresh and V5-to-V6 migration use real PostgreSQL.
+
+`IdentityIT.bookingBrowser` runs the [packaged journey](../apps/web/tests/booking.mjs) with an actual API and outbox worker. It drops a response after the send commits, retries with the same IDs and verifies one message after reload. It checks read-only history, private message preview, customer booking and provider booking/quote destinations, and axe/overflow at mobile and desktop widths. The design suite checks that the new private route shells do not serve preview content.
+
+## P07 verification scope
+
+`IdentityIT.cashEventsAndSafeReads` (T13/T16/T26 foundation) covers missing records with no GET writes, participant access, duplicate and concurrent replay, durable event acknowledgement, and cancellations before and after confirmation including reversed event order. `IdentityIT.cashCommandGuards` exercises locks, actors, booking status and hold, exact price, versions and rollback of the case/hold handoff with real PostgreSQL and test-only completion states. `FoundationIT.validatesFreshMigrationAndRepeatRun` and the packaged smoke check require V7.
+
+`IdentityIT.bookingBrowser` checks the real pending response with the test worker paused, releases the worker, retries from the provider screen, verifies due on both participant screens, and verifies void after cancellation. Cash states are read-only and use axe and overflow checks at mobile and desktop widths. The full completion, acknowledgement and dispute workflows remain P08 checks.
+
+## P08 verification scope
+
+- `IdentityIT.bookingCompletionLifecycle` completes a confirmed direct job after provider suspension; the pending job can no longer be accepted and public discovery and new requests are blocked. The same test completes a quoted job, and `competingCustomers` rejects acceptance of a suspended provider's existing quote.
+- `IdentityIT.cashAndBookingDisputes` checks participants and support MFA, mismatch, preserved disputed cash, holds, one review per completed booking including pending cash, anonymous public reads, and audited hide/restore. Two visible reviews prove that both count and average reflect moderation.
+- `IdentityIT.bookingBrowser` runs direct and quoted completion, cash acknowledgment and disputes, the customer review form, public rating and support moderation in separate sessions, and Help navigation. Playwright checks axe and overflow and captures mobile and desktop states. See the [P08 handoff](../tracking/STATUS.md#p08-phase-handoff) for exact evidence.
+
 ## Regression command manifest
 
 Use the [root command manifest](../README.md#command-manifest) to reproduce the baseline and [P03 browser checks](P03-identity.md). The [traceability register](../tracking/TRACEABILITY.md#p01-foundation-evidence) links the executed tests. Record commands, dates, revision, exit codes, counts and artifacts. Mark unexecuted checks NOT RUN with the reason.

@@ -20,9 +20,11 @@ export function range(start: string, end: string) {
   const finish = new Date(end);
   return when(start) + " – " + (date.format(new Date(start)) === date.format(finish) ? time.format(finish) : when(end)) + " Manila";
 }
+export function stateLabel(status: string) { return status[0] + status.slice(1).toLowerCase().replaceAll("_", " "); }
+
 export function State({ status }: { status: string }) {
-  return <Badge tone={["CONFIRMED", "BOOKED", "ACCEPTED"].includes(status) ? "success" : status === "PENDING" ? "warning" : "neutral"}>
-    {status[0] + status.slice(1).toLowerCase()}
+  return <Badge tone={["CONFIRMED", "BOOKED", "ACCEPTED", "COMPLETED", "RESOLVED"].includes(status) ? "success" : status === "PENDING" ? "warning" : "neutral"}>
+    {stateLabel(status)}
   </Badge>;
 }
 export function ServiceAddress({ address }: { address: Schema["Address"] }) {

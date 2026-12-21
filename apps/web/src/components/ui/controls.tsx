@@ -13,6 +13,14 @@ export function Button({ variant = "primary", busy, children, disabled, ...props
   );
 }
 
+export function ChoiceBar({ label, options, value, onChange }: {
+  label: string; options: [string, ReactNode][]; value: string; onChange: (value: string) => void;
+}) {
+  return <div className="work-switch" role="group" aria-label={label}>
+    {options.map(([key, text]) => <Button key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</Button>)}
+  </div>;
+}
+
 type FieldProps = { id: string; label: string; hint?: string; error?: string } & (
   | ({ as?: "input" } & ComponentProps<"input">)
   | ({ as: "select" } & ComponentProps<"select">)

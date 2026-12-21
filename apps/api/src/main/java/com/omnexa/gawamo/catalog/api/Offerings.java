@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.*;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.omnexa.gawamo.providers.api.ProviderCatalog;
+import com.omnexa.gawamo.providers.api.ProviderRatings;
 import com.omnexa.gawamo.shared.AreaLookup;
 import com.omnexa.gawamo.shared.Audit;
 import com.omnexa.gawamo.shared.PrivateAssets;
@@ -47,10 +48,6 @@ public class Offerings implements PrivateAssets.Reference {
     private record PublicProfile(UUID id, String slug, String name, String bio, UUID image, List<UUID> areas) {
         ProviderSummary summary() { return new ProviderSummary(id,name,profileImage(id,image),true); }
     }
-    // A catalog read projection. The P08 implementation supplies real, visible review aggregates here.
-    private record ReviewSummary(int count, Double average) {
-        static ReviewSummary forProvider(UUID providerId) { return new ReviewSummary(0,null); }
-    }
     // Keep eligibility checks correlated so PostgreSQL can read the bounded page in index order.
     private static final String PUBLIC_QUERY="""
             SELECT o.*,p.public_name,p.image_asset_id AS profile_image_asset_id,p.area_ids
@@ -67,15 +64,17 @@ public class Offerings implements PrivateAssets.Reference {
     private final AreaLookup areas;
     private final PrivateAssets assets;
     private final Audit audit;
+    private final ProviderRatings ratings;
 
     Offerings(JdbcTemplate db, Categories categories, ProviderCatalog providers, AreaLookup areas,
-              PrivateAssets assets, Audit audit) {
+              PrivateAssets assets, Audit audit, ProviderRatings ratings) {
         this.db=db;
         this.categories=categories;
         this.providers=providers;
         this.areas=areas;
         this.assets=assets;
         this.audit=audit;
+        this.ratings=ratings;
     }
 
     public Page<Offering> search(UUID area, UUID category, UUID provider, String q, PriceMode mode, String cursor, int limit) {
@@ -137,10 +136,12 @@ public class Offerings implements PrivateAssets.Reference {
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public ProviderDetail provider(UUID id) {
         PublicProfile profile=publicProfile(id);
-        ReviewSummary reviews=ReviewSummary.forProvider(id);
+        var reviews=ratings.visible(id);
         return new ProviderDetail(id,profile.slug(),profile.name(),profile.bio(),profileImage(id,profile.image()),true,
                 profile.areas(),reviews.count(),reviews.average(),search(null,null,id,null,null,null,20).items());
     }
+
+    public void requirePublicProvider(UUID id) { publicProfile(id); }
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public PrivateAssets.Content providerImage(UUID id) {

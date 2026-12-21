@@ -82,7 +82,7 @@ class FoundationIT {
     void validatesFreshMigrationAndRepeatRun() {
         flyway.validate();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1","2","3","4","5");
+                .containsExactly("1","2","3","4","5","6","7","8","9","10");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM catalog.categories",Integer.class)).isZero();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("show server_version_num", Integer.class)).isEqualTo(180007);

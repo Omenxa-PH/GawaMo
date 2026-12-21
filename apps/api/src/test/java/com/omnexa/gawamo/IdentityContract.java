@@ -7,7 +7,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Check the P03 JSON wire shapes without ever including a credential or body in failure messages. */
+/** Check the JSON wire shapes without including a credential or body in failure messages. */
 final class IdentityContract {
     private static final JsonMapper JSON=JsonMapper.builder().build();
     private static final JsonNode SPEC=spec();
@@ -43,6 +43,15 @@ final class IdentityContract {
 
     private static void shape(String path,JsonNode ref,JsonNode body) {
         JsonNode schema=resolve(ref);
+        if (schema.has("oneOf")) {
+            int matches=0;
+            for (var option:schema.get("oneOf")) {
+                try { shape(path,option,body); matches++; }
+                catch (AssertionError mismatch) { continue; }
+            }
+            assertThat(matches).as("%s oneOf",path).isEqualTo(1);
+            return;
+        }
         if (schema.has("enum")) {
             boolean known=false;
             for (var allowed:schema.get("enum")) known|=allowed.equals(body);

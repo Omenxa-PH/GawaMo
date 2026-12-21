@@ -7,6 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 const root = "http://127.0.0.1";
 const services = [];
 const webPort = Number(process.env.SMOKE_WEB_PORT || 3000);
+const apiPort = Number(process.env.SERVER_PORT || 8080);
+const probePort = Number(process.env.MANAGEMENT_SERVER_PORT || 8081);
 
 async function checkPort(port) {
   const server = createServer();
@@ -30,7 +32,7 @@ async function waitFor(url) {
   throw new Error("Timeout waiting for " + url);
 }
 
-for (const port of [webPort, 8080, 8081]) await checkPort(port);
+for (const port of [webPort, apiPort, probePort]) await checkPort(port);
 
 try {
   services.push(spawn("infra/scripts/api.sh", [], { stdio: "inherit" }));
@@ -38,7 +40,7 @@ try {
     "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(webPort),
   ], { cwd: "apps/web", stdio: "inherit" }));
 
-  await waitFor(root + ":8081/actuator/health/readiness");
+  await waitFor(root + ":" + probePort + "/actuator/health/readiness");
   const page = await waitFor(root + ":" + webPort + "/");
   const html = await page.text();
   assert.match(html, />GawaMo<\/span>/);
@@ -54,10 +56,10 @@ try {
   assert.match(csrf.headers.get("set-cookie"), /HttpOnly/);
   assert.equal((await csrf.json()).csrfToken.length, 43);
   for (const probe of ["readiness", "liveness"]) {
-    const health = await waitFor(root + ":8081/actuator/health/" + probe);
+    const health = await waitFor(root + ":" + probePort + "/actuator/health/" + probe);
     assert.deepEqual(await health.json(), { status: "UP" });
   }
-  const missing = await fetch(root + ":8080/actuator/health");
+  const missing = await fetch(root + ":" + apiPort + "/actuator/health");
   assert.equal(missing.status, 404);
   const problem = await missing.json();
   assert.equal(problem.code, "NOT_FOUND");
@@ -70,6 +72,11 @@ try {
        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '3' AND success)
        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '4' AND success)
        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '5' AND success)
+        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '6' AND success)
+        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '7' AND success)
+        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '8' AND success)
+        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '9' AND success)
+        AND EXISTS (SELECT FROM foundation.flyway_schema_history WHERE version = '10' AND success)
        AND EXISTS (SELECT FROM pg_extension WHERE extname = 'btree_gist'
                    AND pg_get_userbyid(extowner) = 'gawamo_migration')
        AND postgis_lib_version() = '3.7.0'

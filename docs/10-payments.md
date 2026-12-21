@@ -5,10 +5,14 @@ Customer pays provider directly in cash. GawaMo stores **acknowledgement records
 
 P07 delivers due and void records, reconciliation, authorized reads and domain guards. P08 enables the participant commands together with completion, disputes and holds.
 
+P07 uses `booking_id` as the cash record key and an append-only `payments.cash_history` keyed by booking and version. V7 lets the cash worker acknowledge `BookingConfirmed` and `BookingCancelled` independently of notifications via `messaging.outbox.cash_applied_at`. It reconciles from the authoritative booking snapshot, acknowledges in the same transaction, and retries failed reconciliation via `cash_retry_at`. A cancelled booking is void only if previously confirmed; delayed confirmation cannot recreate a due record. The sole public P07 route is `GET /api/v1/bookings/{id}/cash` and never reconciles on read.
+
+P08 exposes the cash commands through request idempotency. The cash dispute command locks booking and then cash before trust writes the V9 case and requests a booking hold. The transaction rolls back if any operation fails. A booking dispute can hold the booking without changing cash, per [ADR-021](02-decisions.md#p08-cash-dispute-decision). In P07 only the test fixture supplies completion states and exercises the handoff.
+
 | State | Transition + guard |
 |---|---|
 | CASH_DUE | created after CONFIRMED (durable event plus reconciliation on command), expected = booking price |
-| CASH_REPORTED | assigned provider reports exact agreed amount, booking COMPLETION_REQUESTED/COMPLETED and no hold; mismatch rejected with dispute action |
+| CASH_REPORTED | assigned provider reports exact agreed amount, booking COMPLETION_REQUESTED/COMPLETED and no hold; mismatch rejects without a cash write, and either participant can open a booking dispute and hold while cash remains CASH_DUE |
 | CASH_CONFIRMED | customer explicitly acknowledges report, booking COMPLETED, no hold, amount matches |
 | CASH_DISPUTED | participant invokes cash dispute from CASH_REPORTED or CASH_CONFIRMED for disagreement; creates dispute, sets booking hold atomically |
 | CASH_VOID | booking cancelled while due only; no report possible before service completion requested |

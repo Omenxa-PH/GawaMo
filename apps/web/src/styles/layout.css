@@ -21,18 +21,42 @@ nav a:hover, nav a[aria-current] { background: var(--brand-soft); color: var(--b
   border-bottom: 1px solid var(--border);
   padding: var(--s2);
 }
-.customer .compact nav { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; }
-.customer .compact a { flex-direction: column; font-size: var(--caption); gap: var(--s1); padding: var(--s2) 0; }
+.customer .compact nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.customer .compact a { flex-direction: column; font-size: var(--caption); gap: var(--s1); padding: var(--s2) 0; text-align: center; }
+.customer-menu > .button.secondary { border-color: var(--border); }
+.customer-menu:has([aria-current]) > .button { background: var(--brand-soft); }
+.customer .compact a[aria-current] { box-shadow: inset 0 -3px var(--brand); }
+.operations .bar { gap: var(--s3); }
+.workspace-name { padding-left: var(--s4); border-left: 1px solid var(--border); color: var(--muted); font-size: var(--small); }
+.operations .compact { margin-left: auto; }
+.operations .compact > button.button { border-color: var(--border); }
+.work-navigation nav { gap: var(--s1); }
+.work-navigation nav a { gap: var(--s3); min-height: 48px; transition: background-color var(--feedback); }
+.work-navigation nav a[aria-current] { background: var(--brand); color: var(--surface); }
+.work-navigation nav a[aria-current] svg { color: var(--accent); }
+.work-navigation details { margin-top: var(--s4); border-block: 1px solid var(--border); }
+.work-navigation details summary { gap: var(--s2); padding: var(--s4) var(--s2); font-size: var(--small); color: var(--brand); }
+.work-navigation summary svg:last-child { margin-left: auto; width: 16px; }
+.work-navigation details[open] summary svg:first-child { transform: none; }
+.work-navigation details nav { padding-bottom: var(--s3); }
+@media (max-width: 479px) {
+  .workspace-name { display: none; }
+}
 .frame { padding-bottom: max(var(--s6), env(safe-area-inset-bottom)); }
 @media (min-width: 768px) {
   .panel { padding: var(--s5); }
-  .customer .compact { display: none; }
-  .customer .wide { display: block; }
-  .customer nav { display: flex; gap: var(--s1); }
   .frame { padding-block: var(--s6); }
 }
 @media (min-width: 1024px) {
-  .operations .compact { display: none; }
-  .operations .wide { display: block; }
-  .operations .frame { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: var(--s6); }
+  .compact, .customer-menu { display: none; }
+  .wide { display: block; }
+  .customer .wide nav { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  .customer .wide nav a { padding-inline: var(--s2); }
+  .customer .wide nav a[aria-current] { box-shadow: inset 0 -3px var(--brand); }
+  .operations .bar { justify-content: flex-start; gap: var(--s5); }
+  .operations .work-navigation { position: sticky; top: var(--s4); max-height: calc(100dvh - 2 * var(--s4)); overflow: auto; padding: var(--s2); }
+  .operations .frame { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--s6); }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .customer .wide nav svg { display: none; }
 }

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Badge, Button, Field } from "../../components/ui/controls";
+import { Icon } from "../../components/ui/icon";
 import { get, write, type Schema } from "../../lib/api";
 import { fields, useAction, useLoad, value } from "./common";
 
@@ -11,26 +13,38 @@ export function AdminHome({ actor }: { actor: Schema["Actor"] }) {
   const queues = useLoad(async signal => {
     const counts: { title: string; count: number; href: string }[] = [];
     for (const role of actor.roles) {
-      if (role !== "ADMIN_VERIFIER" && role !== "ADMIN_OPS") continue;
+      if (role !== "ADMIN_VERIFIER" && role !== "ADMIN_OPS" && role !== "ADMIN_SUPPORT") continue;
       const verifier = role === "ADMIN_VERIFIER";
-      const href = verifier ? "/admin/verifications" : "/admin/providers";
+      const support = role === "ADMIN_SUPPORT";
+      const href = verifier ? "/admin/verifications" : support ? "/admin/disputes" : "/admin/providers";
       let cursor = "";
       let count = 0;
       do {
-        const query = { status: verifier ? "SUBMITTED" : "SUSPENDED", limit: "50", ...(cursor ? { cursor } : {}) };
+        const query = { status: verifier ? "SUBMITTED" : support ? "OPEN" : "SUSPENDED", limit: "50", ...(cursor ? { cursor } : {}) };
         const page = await get(href, { signal, query });
         count += page.items.length;
         cursor = page.nextCursor ?? "";
       } while (cursor);
-      counts.push({ title: verifier ? "Awaiting verification" : "Suspended providers", count, href });
+      counts.push({ title: verifier ? "Awaiting verification" : support ? "Open disputes" : "Suspended providers", count,
+        href: role === "ADMIN_OPS" ? `${href}?status=SUSPENDED` : href });
     }
     return counts;
   });
   return <>
-    <h1>Administration</h1>
-    {queues.data ? <section className="panel stack">
+    <div className="row workspace-heading"><h1>Administration</h1>
+      <Button variant="secondary" disabled={!queues.data} onClick={queues.reload}>Refresh queues</Button>
+    </div>
+    {queues.data ? <section className="agenda stack">
       <h2>Work queues</h2>
-      {queues.data.map(q => <div className="row" key={q.href}><a href={q.href}>{q.title}</a><strong>{q.count}</strong></div>)}
+      <div className="queue-links">
+        {queues.data.map(queue => <a key={queue.href} href={queue.href}>
+          <strong>{queue.count}</strong>{queue.title}<Icon name="arrow" />
+        </a>)}
+      </div>
+      <nav className="workspace-shortcuts" aria-label="Administration tools">
+        {actor.roles.includes("ADMIN_SUPPORT") && <a href="/admin/reviews"><Icon name="chat" />Review moderation<Icon name="arrow" /></a>}
+        {actor.roles.includes("ADMIN_OPS") && <a href="/admin/categories"><Icon name="list" />Manage categories<Icon name="arrow" /></a>}
+      </nav>
     </section> : queues.fallback}
   </>;
 }
@@ -59,9 +73,11 @@ export function Reviews({ id }: { id?: string }) {
   const page = useLoad(async signal => id ? null : get("/admin/verifications", { signal, query: queue.query }), queue.key);
   if (id) return <Review id={id} />;
   return <>
-    <h1>Provider verification</h1>
-    <section className="panel stack">
+    <div className="row workspace-heading">
+      <h1>Provider verification</h1>
       {queue.filter(["SUBMITTED", "APPROVED", "REJECTED"])}
+    </div>
+    <section className="stack queue-list">
       {page.data ? <>
         {!page.data.items.length && <p>No applications match this status.</p>}
         {page.data.items.map(item => <article className="entry" key={item.id}>
@@ -125,7 +141,8 @@ function Review({ id }: { id: string }) {
 }
 
 export function ProviderQueue({ id }: { id?: string }) {
-  const queue = useQueue("");
+  const params = useSearchParams();
+  const queue = useQueue(!id && params.get("status") === "SUSPENDED" ? "SUSPENDED" : "");
   const action = useAction();
   const page = useLoad(async signal => {
     let result = await get("/admin/providers", { signal, query: queue.query });
@@ -162,9 +179,11 @@ export function ProviderQueue({ id }: { id?: string }) {
     </>}
   </>;
   return <>
-    <h1>Providers</h1>
-    <section className="panel stack">
+    <div className="row workspace-heading">
+      <h1>Providers</h1>
       {queue.filter(["DRAFT", "PENDING", "APPROVED", "REJECTED", "SUSPENDED"])}
+    </div>
+    <section className="stack queue-list">
       {page.data ? <>
         {!page.data.items.length && <p>No providers match this status.</p>}
         {page.data.items.map(item => <article key={item.id} className="entry">

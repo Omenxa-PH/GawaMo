@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Feedback, Field } from "../../components/ui/controls";
+import { Icon } from "../../components/ui/icon";
 import { get, Problem, write, type Schema } from "../../lib/api";
 import { useAction, useLoad } from "../identity/common";
 import { BookingRows } from "./bookings";
@@ -51,18 +52,24 @@ function Editor({ initial, reload, refreshBookings }: {
       return "Schedule saved.";
     }, input);
   }}>
-    <section className="panel stack">
+    <section className="agenda stack">
       <h2>Weekly hours</h2>
       <p>Manila time. Hours must not overlap or run overnight.</p>
-      {weekdays.map((label, index) => {
+      <div className="weekly-hours">{weekdays.map((label, index) => {
         const dayOfWeek = index + 1;
-        return <fieldset key={label} className="entry" disabled={action.busy}>
-          <legend>{label}</legend>
-          <Hours name={label} rows={weekly.filter(span => span.dayOfWeek === dayOfWeek)}
-            change={rows => setWeekly([...weekly.filter(span => span.dayOfWeek !== dayOfWeek),
-              ...rows.map(span => ({ ...span, dayOfWeek }))])} />
-        </fieldset>;
-      })}
+        const intervals = weekly.filter(span => span.dayOfWeek === dayOfWeek);
+        return <details key={label} onInvalidCapture={event => { event.currentTarget.open = true; }}>
+          <summary><span>{label}</span>
+            <small>{intervals.length ? intervals.map(span => `${span.startLocal.slice(0, 5)} - ${span.endLocal.slice(0, 5)}`).join(", ") : "Closed"}</small>
+            <Icon name="plus" />
+          </summary>
+          <fieldset className="entry" aria-label={label} disabled={action.busy}>
+            <Hours name={label} rows={intervals}
+              change={rows => setWeekly([...weekly.filter(span => span.dayOfWeek !== dayOfWeek),
+                ...rows.map(span => ({ ...span, dayOfWeek }))])} />
+          </fieldset>
+        </details>;
+      })}</div>
     </section>
     <section className="panel stack">
       <h2>Date exceptions</h2>
@@ -95,7 +102,7 @@ export function Calendar() {
   if (!result.data) return result.fallback;
   return <>
     <h1>Schedule</h1>
-    <section className="panel stack">
+    <section className="agenda stack">
       <h2>Confirmed bookings</h2>
       <BookingRows key={revision} provider status="CONFIRMED" compact />
     </section>

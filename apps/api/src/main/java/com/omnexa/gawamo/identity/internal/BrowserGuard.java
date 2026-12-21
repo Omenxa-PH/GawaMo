@@ -44,6 +44,8 @@ class BrowserGuard implements WebMvcConfigurer, HandlerInterceptor {
             sessions.csrf(req.getHeader("X-CSRF-Token"));
             if (path.matches("/api/v1/(bookings|quotes|job-requests)(/.*)?|/api/v1/providers/me/schedule"))
                 throttle.hit("booking-command",sessions.signedIn().id(),60);
+            if (path.matches("/api/v1/conversations(/[^/]+/(messages|block|reports))?"))
+                throttle.hit("communication-command",sessions.signedIn().id(),60);
             if ((path.endsWith("/logout") || path.endsWith("/challenge") || req.getMethod().equals("DELETE"))
                     && (req.getContentLengthLong()>0 || req.getHeader("Transfer-Encoding")!=null)) throw Failure.invalid();
             if (path.equals("/api/v1/assets")) sessions.require("CUSTOMER");

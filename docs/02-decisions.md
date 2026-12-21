@@ -23,6 +23,25 @@ The owner approved the P00 baseline on 2026-12-20. The [approval record](../trac
 | ADR-017 | APPROVED | [Local identity, verification and privacy scope](#p03-identity-decisions) | Exercise R02, R03 and R12 without real documents, trade credentials or external delivery. |
 | ADR-018 | APPROVED | [Local synthetic catalog, price cap, draft deletion and photo consent](#p04-catalog-decisions) | Exercise R01 and the catalog portion of R04 with the same synthetic-only approval scope. |
 | ADR-019 | APPROVED | [Scheduling, quotes and cancellation](#p05-booking-decisions) | One provider calendar and an explicit customer choice for quote acceptance. |
+| ADR-020 | APPROVED | [Scoped messaging safety and notifications](#p06-communication-decisions) | Participant-only chat and minimal transactional notices, local mail only. |
+| ADR-021 | APPROVED | [Cash mismatch and booking holds](#p08-cash-dispute-decision) | A mismatch does not create report evidence or change cash status. |
+
+## P08 cash dispute decision
+
+**ADR-021 · R09, R11 · 2026-12-21.** The owner approved the rule, not phase acceptance. An incorrect amount returns `CASH_AMOUNT_MISMATCH` without a cash write. Before an accepted report, either participant may open a booking dispute and hold while cash remains `CASH_DUE`. An explicit cash dispute after a valid report atomically opens the case, holds the booking and sets `CASH_DISPUTED`. Support resolution clears the hold and records the outcome without changing booking or cash status. No refund or payment correction is authorized.
+
+## P08 review moderation privacy
+
+**ADR-022 · R10, R11 · 2026-12-21.** The owner approved the support-only scope. Only MFA-verified `ADMIN_SUPPORT` receives review visibility, moderation reason and version through the scoped moderation endpoints. Review owners and other participants receive no moderation metadata. Public reviews and ratings use visible reviews only. This aligns the API guide with the screen rules and existing contract; it does not change access or authorize publication.
+
+## P06 communication decisions
+
+**ADR-020 · R08, R14 · 2026-12-21.** The owner approved the P06 safety and notification policies before implementation. This is not phase acceptance.
+
+- Participants report a selected incoming message and a reason. Only the assigned, MFA-elevated support agent can read that single message; assignment and evidence access are audited. Operations can assign a report but do not get its message content. No general transcript access.
+- Either party can block the other, and only the party who set a block can remove it. Any block stops new messages in both directions across their shared conversations without hiding history or affecting booking commands. Historical quote and booking conversations remain readable within participant scope.
+- In-app notices go to the relevant parties only: booking requested to provider; confirmed, cancelled and expired to both; declined to customer; quote submitted or withdrawn to customer, accepted or rejected to provider, expired to both; request closed or expired to its owner; application submitted or decided to applicant; message sent to the unblocked non-sender. Job request opened does not broadcast to providers. Use event-time ordering in the inbox.
+- The local private mail catcher accepts only booking confirmed/cancelled and provider-decision notices from this new consumer. Use fixed subject/body text and authenticated internal links; no address, note, quote scope or message text. Existing identity token mail is unchanged in scope. No marketing, real mail transport or WebSocket. A message accepted by the API is sent to the conversation, not proof it was read or that mail was delivered.
 
 ## P05 booking decisions
 

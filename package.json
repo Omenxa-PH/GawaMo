@@ -11,6 +11,7 @@
     "api:start": "infra/scripts/api.sh",
     "web:dev": "pnpm --filter @gawamo/web dev",
     "web:start": "pnpm --filter @gawamo/web start",
+    "preview:catalog": "apps/api/mvnw -f apps/api/pom.xml -ntp -Dit.test=IdentityIT#sampleCatalog -Dcatalog.preview=serve -Dserver.address=127.0.0.1 -Dbooking.browser.web.port=3199 verify",
     "lint": "pnpm --filter @gawamo/web lint",
     "typecheck": "pnpm --filter @gawamo/web typecheck",
     "test": "pnpm --filter @gawamo/web test",

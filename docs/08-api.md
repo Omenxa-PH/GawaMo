@@ -28,8 +28,8 @@ Notation: ? optional; [] array. All response fields mapped explicitly; internal 
 - Application {id,providerId,status,documents:[{id,assetId,documentType,expiresOn,reviewStatus}],submittedAt?,reason?,version}; no storage key; admin retrieval audited.
 - Asset {id,scanStatus,mediaType,byteSize}; private file via authorized GET, never raw storage key. Public URL only for approved derivative.
 - Conversation {id,bookingId?,requestId?,providerId,counterpartyDisplayName,lastMessageAt?,unreadCount,readOnly}; Message {id,conversationId,senderDisplayName,senderId,body,createdAt,clientMessageId}; Notification {id,type,resourceType,resourceId,createdAt,readAt?}.
-- CashRecord {id,bookingId,expectedCentavos,reportedCentavos?,currency,status,reportedAt?,confirmedAt?,version}.
-- Review {id,providerId,reviewerDisplayName,rating,comment?,createdAt}; owner/admin extra moderation status and reason (separate DTO).
+- CashRecord {bookingId,expectedCentavos,reportedCentavos?,currency,status,reportedAt?,confirmedAt?,version}. `bookingId` identifies the one record for that booking. Omit unset optional fields.
+- Review {id,providerId,reviewerDisplayName,rating,comment?,createdAt}; no moderation metadata. AdminReview adds {visibility,moderationReason?,version} and is returned only by the MFA-verified `ADMIN_SUPPORT` moderation endpoints.
 - Dispute {id,bookingId,reason,details,status,createdAt,resolution?,version}; only participants+scoped admin.
 - Standard change commands contain expectedVersion and reason where required; client mutation never supplies target status directly.
 
@@ -128,9 +128,9 @@ Example schedule replacement
 | POST /bookings/{id}/accept * | assigned V | {expectedVersion} → CONFIRMED |
 | POST /bookings/{id}/decline * | assigned V | {expectedVersion,reason} → DECLINED |
 | POST /bookings/{id}/cancel * | permitted participant | {expectedVersion,reason} → CANCELLED |
-| POST /bookings/{id}/start * | assigned V | {expectedVersion} → IN_PROGRESS (P08 enables) |
-| POST /bookings/{id}/request-completion * | assigned V | {expectedVersion,note} → COMPLETION_REQUESTED (P08) |
-| POST /bookings/{id}/confirm-completion * | C owner | {expectedVersion} → COMPLETED (P08) |
+| POST /bookings/{id}/start * | assigned V | {expectedVersion} → IN_PROGRESS; at or after startAt, no hold |
+| POST /bookings/{id}/request-completion * | assigned V | {expectedVersion,note} → COMPLETION_REQUESTED; note 1–500 chars, no hold |
+| POST /bookings/{id}/confirm-completion * | C owner | {expectedVersion} → COMPLETED; releases reservation, no hold |
 | POST /job-requests * | C | {categoryId,addressId,description,windowStart,windowEnd} → JobRequest OPEN |
 | GET /job-requests | C or E | ?as=customer/provider,status,categoryId,cursor → page scoped JobRequest |
 | GET /job-requests/{id} | owner or E | JobRequest (provider view redacted) |
@@ -143,35 +143,43 @@ Example schedule replacement
 ## Messages / notifications (P06)
 | Method path | Actor | Input → result |
 |---|---|---|
-| GET /conversations | U | page own Conversation |
-| POST /conversations * | authorized participant | {bookingId? or requestId+providerId} → Conversation; idempotent unique |
-| GET /conversations/{id}/messages | participant | ?cursor,limit,afterId? → page Message (before cursor for history or afterId for poll; mutually exclusive) |
-| POST /conversations/{id}/messages * | active participant | {body,clientMessageId} → Message |
+| GET /conversations | U | ?cursor,limit → page of own conversations |
+| POST /conversations * | authorized participant | exactly {bookingId} or {requestId,providerId} → 201 Conversation; unique per scope |
+| GET /conversations/{id} | participant | Conversation, including unread count, read-only state and previous quote conversation if present |
+| GET /conversations/{id}/messages | participant | ?cursor,limit,afterId → page of ChatMessage; history newest first, polling oldest first; cursor and afterId are mutually exclusive |
+| POST /conversations/{id}/messages * | participant with a writable thread | {body,clientMessageId} → 201 ChatMessage; a changed body with the same ID is 409 |
 | POST /conversations/{id}/read | participant | {lastReadMessageId} → 204 |
+| PUT /conversations/{id}/block | participant | {blocked} → Conversation; changes only the actor's flag for the pair |
+| POST /conversations/{id}/reports * | participant | {messageId,reason} for an incoming message → 201 receipt |
+| GET /admin/message-reports | MFA-elevated ops | ?cursor,limit → report metadata only |
+| PUT /admin/message-reports/{id}/assignment | MFA-elevated ops | {assigneeId} → 204; one active support assignee, audited |
+| GET /admin/message-reports/{id} | MFA-elevated assigned support | Reported message and reason only, audited |
 | GET /notifications | U | ?unread,cursor,limit → page |
 | POST /notifications/{id}/read | owner | → 204 |
+
+Notification destinations use `resourceType` and `resourceId`. `BOOKING` and `REQUEST` select customer pages; `PROVIDER_BOOKING` and `PROVIDER_REQUEST` select provider pages. `CONVERSATION` selects the private thread; `APPLICATION` selects the actor's application. Destinations follow the recipient's part in the event, not the account's roles. The destination still authorizes each read. See [OpenAPI](../contracts/openapi.yaml) for exact wire shapes and [ADR-020](02-decisions.md) for the approved policy.
 
 ## Cash, completion, reviews, disputes (P07/P08)
 | Method path | Actor | Input → result |
 |---|---|---|
-| GET /bookings/{id}/cash | participant | CashRecord; if still missing after outbox lag, 503 retry |
-| POST /bookings/{id}/cash/report * | assigned V | {expectedVersion,reportedCentavos} → CashRecord |
+| GET /bookings/{id}/cash | verified participant | CashRecord; `503 CASH_RECORD_PENDING` if due/void reconciliation is pending; `404` for nonparticipants and ineligible bookings |
+| POST /bookings/{id}/cash/report * | assigned V | {expectedVersion,reportedCentavos} → CashRecord; `409 CASH_AMOUNT_MISMATCH` without a write, use the booking dispute route to request a hold while cash is due |
 | POST /bookings/{id}/cash/confirm * | C owner | {expectedVersion} → CashRecord |
-| POST /bookings/{id}/cash/dispute * | participant | {expectedVersion,reason,details} → Dispute + cash flag atomically |
+| POST /bookings/{id}/cash/dispute * | participant | {expectedVersion,reason,details} → Dispute, booking hold and CASH_DISPUTED atomically; requires CASH_REPORTED or CASH_CONFIRMED |
 | POST /bookings/{id}/reviews * | C owner | {rating,comment?} → Review |
 | GET /providers/{id}/reviews | P | page visible Review |
-| POST /bookings/{id}/disputes * | participant | {reason,details} → Dispute |
+| POST /bookings/{id}/disputes * | participant | {reason,details} → Dispute and booking hold; does not change cash |
 | GET /bookings/{id}/disputes | participant | page own-booking Dispute |
 | GET /admin/disputes | AS | ?status,cursor → page Dispute |
-| GET /admin/disputes/{id} | AS | scoped Dispute + minimal booking context |
+| GET /admin/disputes/{id} | AS | {dispute,booking:{status,holdFlag}}; access audited |
 | POST /admin/disputes/{id}/start-review | AS | {expectedVersion} → Dispute |
 | POST /admin/disputes/{id}/resolve * | AS | {expectedVersion,resolution} → Dispute (clear hold only; no cash override) |
-| GET /admin/reviews | AS | ?visibility,cursor → page admin Review |
-| POST /admin/reviews/{id}/hide | AS | {expectedVersion,reason} → admin Review |
-| POST /admin/reviews/{id}/restore | AS | {expectedVersion,reason} → admin Review |
+| GET /admin/reviews | AS | ?visibility,cursor → page AdminReview |
+| POST /admin/reviews/{id}/hide | AS | {expectedVersion,reason} → AdminReview |
+| POST /admin/reviews/{id}/restore | AS | {expectedVersion,reason} → AdminReview |
 | GET /admin/audit | AA | ?action,targetId,from,to,cursor → page redacted Audit |
 
-P07 implements cash model, read and guards; complete clickable report/confirm/dispute workflows in P08 with completion/support. No pretend-success UI. GET cash must not mutate semantic payment state: ensure via confirmed booking event or idempotent reconciliation command before cash mutation; while absent return 503/try again (do not insert on GET).
+P07 introduced `GET /api/v1/bookings/{id}/cash`. It never inserts, updates or repairs records on read. A cancellation before confirmation has no record. The client can retry the same GET when reconciliation is pending. P08 adds exact-centavo cash report and acknowledgment and participant/support disputes. Dispute `reason` and `resolution` are 1–500 characters; `details` is 1–2,000. Cash commands check the cash record's version, and support commands check the case version. Support cannot set a booking or cash status directly. Review routes remain pending in P08.
 Privacy request handling operational UI/export/deletion procedures in P09; approve exact admin routes before implementing.
 
 ## Example direct booking (illustrative UUID placeholders; use valid UUID fixtures)

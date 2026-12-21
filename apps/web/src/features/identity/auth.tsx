@@ -14,6 +14,7 @@ type Screen = keyof typeof titles;
 export function Auth({ screen }: { screen: Screen }) {
   const action = useAction();
   const [emailError, setEmailError] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [done, setDone] = useState(false);
   const token = useRef("");
   const [hasToken, setHasToken] = useState(false);
@@ -32,6 +33,7 @@ export function Auth({ screen }: { screen: Screen }) {
   const needsEmail = !(reset || (verify && hasToken));
   function submit(event: FormEvent<HTMLFormElement>) {
     const data = fields(event);
+    setPasswordVisible(false);
     const email = value(data, "email");
     const password = value(data, "password");
     void action.run(async () => {
@@ -60,21 +62,25 @@ export function Auth({ screen }: { screen: Screen }) {
     <h1>{titles[screen]}</h1>
     {done ? <Feedback tone="success">{reset ? "Your password was changed. Log in again on each device." :
       verify && hasToken ? "Your email is verified. You can now log in." :
-        "If this email is eligible, a link will arrive shortly. Check your inbox."}</Feedback> :
-      reset && !hasToken ? <p>Use the link in your email to set a new password.</p> :
-      <form method="post" className="stack" onSubmit={submit}>
+        "If this email is eligible, the link will appear in the local test mailbox. Open the newest .eml file for your address. This preview does not send email to your regular inbox."}</Feedback> :
+      reset && !hasToken ? <p>Open the reset link in the local test mailbox to set a new password.</p> :
+      <form method="post" className="stack auth-form" onSubmit={submit}>
         {register && <>
-          <p>Local pilot testing only. Use a made-up name, a test email and a unique test password.</p>
+          <p>Use a made-up name, a test email and a unique test password. Verification goes to the local test mailbox only.</p>
           <Field label="Name" name="name" id="name" autoComplete="name" required maxLength={80} />
         </>}
         {verify && <p>{hasToken ? "Confirm this email address to activate your account." :
-          "Open the link in your email or enter your address to request a new link."}</p>}
+          "Open the verification link in the local test mailbox or enter your address to request a new link."}</p>}
         {needsEmail && <Field label="Email" id="email" name="email" type="email" required maxLength={254}
           autoComplete="username" error={emailError} onInvalid={() => setEmailError("Enter a complete email address.")}
           onInput={() => setEmailError("")} />}
-        {(login || register || reset) && <Field label={reset ? "New password" : "Password"} id="password" name="password"
-          type="password" required maxLength={256} minLength={login ? 1 : 12} hint={login ? undefined : "Use at least 12 characters."}
-          autoComplete={login ? "current-password" : "new-password"} />}
+        {(login || register || reset) && <div className="password-field">
+          <Field label={reset ? "New password" : "Password"} id="password" name="password"
+            type={passwordVisible ? "text" : "password"} required maxLength={256} minLength={login ? 1 : 12}
+            hint={login ? undefined : "Use at least 12 characters."} autoComplete={login ? "current-password" : "new-password"} />
+          <button type="button" aria-controls="password" aria-label={passwordVisible ? "Hide password" : "Show password"}
+            onClick={() => setPasswordVisible(!passwordVisible)}>{passwordVisible ? "Hide" : "Show"}</button>
+        </div>}
         {register && <label className="consent"><input type="checkbox" required /> I agree to the local test terms and
           privacy notice (v1). This account is for testing only. GawaMo stores the details I enter locally.
           I will use synthetic data and won’t upload real identity documents.</label>}
@@ -85,7 +91,7 @@ export function Auth({ screen }: { screen: Screen }) {
         <Button type="submit" busy={action.busy}>{login ? "Log in" : register ? "Create account" :
           verify ? (hasToken ? "Verify email" : "Send a new link") : reset ? "Save new password" : "Send reset link"}</Button>
       </form>}
-    <div className="row">
+    <div className="row auth-actions">
       {login ? <><a href="/forgot-password">Forgot password?</a><a href="/register">Create account</a></> :
         <a href="/login">Back to log in</a>}
       {reset && !done && <a href="/forgot-password">Request another link</a>}

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import tools.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.annotation.*;
+import com.omnexa.gawamo.booking.api.BookingReviews;
 import com.omnexa.gawamo.catalog.api.Offerings;
 import com.omnexa.gawamo.identity.api.*;
 import com.omnexa.gawamo.identity.api.ServiceAddresses.Address;
@@ -20,11 +21,12 @@ import static com.omnexa.gawamo.shared.web.Failure.*;
 
 @Service
 class Bookings {
-    enum Status { PENDING, CONFIRMED, DECLINED, EXPIRED, CANCELLED }
-    enum Action { ACCEPT, DECLINE, CANCEL }
+    enum Status { PENDING, CONFIRMED, DECLINED, EXPIRED, CANCELLED, IN_PROGRESS, COMPLETION_REQUESTED, COMPLETED }
+    enum Action { ACCEPT, DECLINE, CANCEL, START, REQUEST_COMPLETION, CONFIRM_COMPLETION, REVIEW }
     record Create(UUID offeringId,UUID addressId,String startAt,String notes,Long offerVersion) {}
     record Expected(Long expectedVersion) {}
     record Reason(Long expectedVersion,String reason) {}
+    record Completion(Long expectedVersion,String note) {}
     @JsonInclude(NON_NULL)
     record Summary(UUID id,Status status,String initiatedVia,UUID providerId,String providerName,String customerDisplayName,
                    UUID categoryId,UUID offeringId,UUID requestId,UUID quoteId,String serviceTitle,long priceCentavos,
@@ -46,18 +48,20 @@ class Bookings {
     private final ServiceAddresses addresses;
     private final Transitions transitions;
     private final JsonMapper json;
+    private final BookingReviews reviews;
 
     Bookings(JdbcTemplate db,BookingPolicy policy,Calendars calendars,Offerings offerings,ProviderCatalog providers,
-             ServiceAddresses addresses,Transitions transitions,JsonMapper json) {
+             ServiceAddresses addresses,Transitions transitions,JsonMapper json,BookingReviews reviews) {
         this.db=db; this.policy=policy; this.calendars=calendars; this.offerings=offerings; this.providers=providers;
         this.addresses=addresses; this.transitions=transitions; this.json=json;
+        this.reviews=reviews;
     }
 
     private Summary summary(ResultSet r,boolean customer,boolean approved,Instant now) throws SQLException {
         Instant expiry=r.getTimestamp("expires_at")==null?null:r.getTimestamp("expires_at").toInstant();
         Status status=Status.valueOf(r.getString("status"));
         if (expiry!=null && !now.isBefore(expiry)) status=Status.EXPIRED;
-        UUID provider=r.getObject("provider_id",UUID.class),offering=r.getObject("offering_id",UUID.class);
+        UUID id=r.getObject("id",UUID.class),provider=r.getObject("provider_id",UUID.class),offering=r.getObject("offering_id",UUID.class);
         UUID category=r.getObject("category_id",UUID.class),area=r.getObject("area_id",UUID.class);
         Instant start=r.getTimestamp("start_at").toInstant(),end=r.getTimestamp("end_at").toInstant();
         if (approved && !customer && status==Status.PENDING && !now.equals(Instant.MIN)) {
@@ -68,10 +72,14 @@ class Bookings {
         List<Action> actions=switch (status) {
             case PENDING -> customer ? List.of(Action.CANCEL)
                     : approved ? List.of(Action.ACCEPT,Action.DECLINE) : List.of(Action.DECLINE);
-            case CONFIRMED -> hold ? List.of() : List.of(Action.CANCEL);
+                case CONFIRMED -> hold ? List.of() : !customer && (now.equals(Instant.MIN) || !now.isBefore(start))
+                    ? List.of(Action.CANCEL,Action.START) : List.of(Action.CANCEL);
+                case IN_PROGRESS -> hold || customer ? List.of() : List.of(Action.REQUEST_COMPLETION);
+                case COMPLETION_REQUESTED -> hold || !customer ? List.of() : List.of(Action.CONFIRM_COMPLETION);
+                case COMPLETED -> customer && !hold && !reviews.submitted(id) ? List.of(Action.REVIEW) : List.of();
             default -> List.of();
         };
-        return new Summary(r.getObject("id",UUID.class),status,r.getString("initiated_via"),provider,
+        return new Summary(id,status,r.getString("initiated_via"),provider,
             r.getString("provider_name"),r.getString("customer_display_name"),category,
             offering,r.getObject("request_id",UUID.class),r.getObject("quote_id",UUID.class),
                 r.getString("service_title_snapshot"),r.getLong("price_centavos"),"PHP",r.getObject("area_id",UUID.class),
@@ -108,7 +116,10 @@ class Bookings {
             }
             // Commands need the persisted state to materialize an overdue transition.
             var s=summary(r,customer,approved,lock?Instant.MIN:policy.now());
-            boolean disclose=customer || s.status()==Status.CONFIRMED;
+            boolean disclose=customer || switch (s.status()) {
+                case CONFIRMED, IN_PROGRESS, COMPLETION_REQUESTED, COMPLETED -> true;
+                default -> false;
+            };
             return new Row(s,owner,r.getString("scope_snapshot"),disclose?r.getString("address_snapshot_json"):null,
                     disclose?r.getString("note"):null);
         },id).stream().findFirst().orElseThrow(Failure::missing);
@@ -173,8 +184,13 @@ class Bookings {
         var row=get(actor,id,true);
         var s=row.summary();
         boolean customer=row.customer().equals(actor.id());
-        if (customer && action!=Action.CANCEL || !customer && action==Action.CANCEL && s.status()==Status.PENDING)
-            throw forbidden();
+        boolean permitted=switch (action) {
+            case ACCEPT, DECLINE, START, REQUEST_COMPLETION -> !customer;
+            case CONFIRM_COMPLETION -> customer;
+            case CANCEL -> customer || s.status()!=Status.PENDING;
+            case REVIEW -> false;
+        };
+        if (!permitted) throw forbidden();
         live(s);
         version(expected,s.version());
         if (!s.allowedActions().contains(action)) throw conflict();
@@ -190,18 +206,33 @@ class Bookings {
                 yield "CONFIRMED";
             }
             case CANCEL -> {
-                if (s.status()==Status.CONFIRMED) {
-                    calendars.lock(s.providerId());
-                    if (db.update("UPDATE booking.reservations SET active=false WHERE booking_id=? AND active",id)!=1)
-                        throw conflict();
-                }
+                if (s.status()==Status.CONFIRMED) release(s);
                 yield "CANCELLED";
             }
             case DECLINE -> "DECLINED";
+            case START -> {
+                if (policy.now().isBefore(s.startAt())) throw conflict();
+                yield "IN_PROGRESS";
+            }
+            case REQUEST_COMPLETION -> "COMPLETION_REQUESTED";
+            case REVIEW -> throw conflict();
+            case CONFIRM_COMPLETION -> {
+                release(s);
+                yield "COMPLETED";
+            }
         };
         live(s);
         transitions.booking(id,s.status().name(),next,s.version()+1,actor.id(),
-                action==Action.ACCEPT?null:text(reason,500),policy.now());
+                switch (action) {
+                    case CANCEL, DECLINE, REQUEST_COMPLETION -> text(reason,500);
+                    default -> null;
+                },policy.now());
         return id;
+    }
+
+    private void release(Summary booking) {
+        calendars.lock(booking.providerId());
+        if (db.update("UPDATE booking.reservations SET active=false WHERE booking_id=? AND active",booking.id())!=1)
+            throw conflict();
     }
 }

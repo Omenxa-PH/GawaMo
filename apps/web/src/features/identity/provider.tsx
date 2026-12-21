@@ -3,6 +3,7 @@
 import { Badge, Button, Field, Feedback } from "../../components/ui/controls";
 import { get, upload, write } from "../../lib/api";
 import { BookingRows } from "../booking/bookings";
+import { Icon } from "../../components/ui/icon";
 import { fields, useAction, useAreas, useLoad, value } from "./common";
 
 export function Profile({ create = false }: { create?: boolean }) {
@@ -65,24 +66,30 @@ export function ProviderHome() {
   if (!profile.data) return profile.fallback;
   const item = profile.data;
   return <>
-    <h1>{item.publicName}</h1>
-    <section className="panel stack">
-      <h2>Provider status</h2>
+    <div className="workspace-heading row">
+      <div><div className="eyebrow">Provider overview</div><h1>{item.publicName}</h1></div>
+      {item.verified && <a className="button" href="/provider/requests">Open job queue<Icon name="arrow" /></a>}
+    </div>
+    <section className="provider-status">
       <Badge tone={item.verified ? "success" : "warning"}>{item.status.toLowerCase()}</Badge>
       <p>{item.status === "PENDING" ? "Your application is with a verifier." :
         item.status === "SUSPENDED" ? "New work is unavailable while your profile is suspended." :
         item.verified ? "Your test identity was reviewed. You can manage synthetic service listings." :
         "Open your application to review the next steps."}</p>
-      <div className="row"><a href="/provider/apply">View application</a><a href="/provider/profile">View profile</a>{item.verified && <a href="/provider/offerings">Manage offerings</a>}</div>
     </section>
-    {item.verified && <section className="panel stack">
-      <div className="row"><h2>Pending bookings</h2><a href="/provider/requests">Open job queue</a></div>
+    {item.verified && <section className="agenda stack">
+      <h2>Pending bookings</h2>
       <BookingRows provider status="PENDING" />
     </section>}
-    {(item.verified || item.status === "SUSPENDED") && <section className="panel stack">
+    {(item.verified || item.status === "SUSPENDED") && <section className="agenda stack">
       <div className="row"><h2>Confirmed bookings</h2>{item.verified && <a href="/provider/calendar">Manage schedule</a>}</div>
       <BookingRows provider status="CONFIRMED" compact />
     </section>}
+    <nav className="workspace-shortcuts" aria-label="Manage business">
+      {item.verified && <a href="/provider/offerings"><Icon name="list" />Manage offerings<Icon name="arrow" /></a>}
+      <a href="/provider/profile"><Icon name="user" />View profile<Icon name="arrow" /></a>
+      <a href="/provider/apply"><Icon name="check" />View application<Icon name="arrow" /></a>
+    </nav>
   </>;
 }
 

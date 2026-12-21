@@ -7,6 +7,7 @@ type Responses = {
   "/offerings": Schema["PublicOfferingPage"];
   "/offerings/{id}": Schema["PublicOffering"];
   "/providers/{id}": Schema["CatalogProvider"];
+  "/providers/{id}/reviews": Schema["ReviewPage"];
 };
 
 export async function catalog<P extends keyof Responses>(path: P, query: Record<string, string> = {}, id?: string) {

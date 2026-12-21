@@ -66,3 +66,5 @@ app:
   public-base-url: ${APP_PUBLIC_BASE_URL}
   session-cookie-secure: ${APP_SESSION_COOKIE_SECURE:true}
   online-payments-enabled: ${APP_ONLINE_PAYMENTS_ENABLED:false}
+  outbox:
+    enabled: ${APP_OUTBOX_ENABLED:true}
