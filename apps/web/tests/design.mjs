@@ -26,22 +26,72 @@ const page = await browser.newPage({ locale: "en-PH", timezoneId: "Asia/Manila",
 page.setDefaultTimeout(5000);
 page.on("pageerror", error => failures.push(error.message));
 
-async function load(url) {
-  await page.goto(url);
-  await page.locator("h1").waitFor();
-  await page.evaluate(async () => {
+async function load(url, target = page) {
+  await target.goto(url);
+  await target.locator("h1").waitFor();
+  await target.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all([...document.images].map(img => img.decode()));
   });
 }
 
-async function checkLayout(label) {
-  const overflow = await page.evaluate(() => {
+async function checkLayout(label, target = page) {
+  const overflow = await target.evaluate(() => {
     const problem = [...document.querySelectorAll("body, main, header, nav, .panel, .row, .queue-row, .field, form, article")]
       .filter(el => el.scrollWidth > el.clientWidth + 1);
     return problem.map(el => el.className || el.tagName);
   });
   if (overflow.length) failures.push([label, "horizontal overflow", overflow]);
+}
+
+async function nativeZoom() {
+  const context = await chromium.launchPersistentContext("", {
+    channel: "chrome", headless: true, viewport: null, locale: "en-PH", timezoneId: "Asia/Manila",
+    reducedMotion: "reduce", args: ["--window-size=1440,900", "--disable-background-networking"],
+  });
+  try {
+    const settings = context.pages()[0];
+    const target = await context.newPage();
+    const session = await context.newCDPSession(target);
+    target.setDefaultTimeout(5000);
+    target.on("pageerror", error => failures.push(error.message));
+    const measure = () => target.evaluate(() => ({
+      windowWidth: window.outerWidth, cssWidth: window.innerWidth, cssHeight: window.innerHeight,
+      pixelRatio: window.devicePixelRatio, visualScale: window.visualViewport.scale,
+    }));
+    await load(production, target);
+    const before = await measure();
+    await settings.goto("chrome://settings/appearance");
+    await settings.locator("#zoomLevel").selectOption({ label: "200%" }, { timeout: 5000 });
+    await settings.close();
+    const views = {};
+    for (const [name, route] of Object.entries(stories)) {
+      await load((["home", "missing"].includes(name) ? production : preview) + route, target);
+      const after = await measure();
+      assert.equal(after.windowWidth, before.windowWidth);
+      assert.equal(after.cssWidth * 2, before.cssWidth);
+      assert.equal(after.pixelRatio, before.pixelRatio * 2);
+      assert.equal(after.visualScale, 1);
+      await checkLayout(name + " 200%", target);
+      await target.addScriptTag({ content: axe.source });
+      const violations = await target.evaluate(async () => (await window.axe.run()).violations.map(issue => issue.id));
+      assert.deepEqual(violations, [], name);
+      const { contentSize, cssVisualViewport } = await session.send("Page.getLayoutMetrics");
+      assert.equal(cssVisualViewport.zoom, 2);
+      assert.equal(contentSize.width, before.windowWidth);
+      const image = await session.send("Page.captureScreenshot", {
+        format: "jpeg", quality: 89, captureBeyondViewport: true, clip: { ...contentSize, scale: 1 },
+      });
+      views[name] = { ...after, zoom: cssVisualViewport.zoom, imageWidth: contentSize.width, imageHeight: contentSize.height };
+      await writeFile(`${output}/${name}-zoom.jpg`, image.data, "base64");
+    }
+    assert.deepEqual(failures, []);
+    const report = { browser: context.browser().version(), zoom: "200%", before, views };
+    await writeFile(output + "/zoom.json", JSON.stringify(report, null, 2) + "\n");
+    console.log("PASS native 200% zoom", Object.keys(views).length, "views", report.browser);
+  } finally {
+    await context.close();
+  }
 }
 
 async function capture() {
@@ -81,15 +131,10 @@ async function interactions() {
   await key("Enter");
   await focused("main");
   await key("Tab");
-  // The standalone preview has no API. Exercise the recovery link in that state.
-  if (await page.locator("#q").count()) {
-    await focused("#q");
-    await page.locator("#q").fill("cleaning");
-  } else {
-    await focused('main a[href="/services"]');
-  }
+  await focused('main input[type="search"][name="q"]');
+  await page.keyboard.type("cleaning");
   await key("Enter");
-  await page.waitForURL(url => url.pathname === "/services");
+  await page.waitForURL(url => url.pathname === "/services" && url.searchParams.get("q") === "cleaning");
   await page.getByRole("heading", { name: "Find services" }).waitFor();
   await load(preview + "/services");
   const filters = page.getByRole("button", { name: "Filters" });
@@ -150,17 +195,21 @@ try {
   await server.listen();
   for (let retry = 0; retry < 50 && !(await fetch(production).catch(() => null)); retry++) await delay(100);
   assert.equal(next.exitCode, null);
-  const probes = new Set([...Object.values(stories), "/messages", "/notifications", "/preview", "/admin", "/provider", "/tests/preview", "/6419128.webp"]);
+  const probes = new Set([...Object.values(stories), "/messages", "/notifications", "/preview", "/admin", "/provider", "/tests/preview", "/6419128.webp",
+    "/admin/privacy-requests", "/admin/privacy-requests/sample", "/admin/audit"]);
   probes.delete("/");
   for (const route of probes) {
     const response = await fetch(production + route);
     const implemented = ["/book/sample", "/book/sample?conflict", "/requests/sample", "/provider/requests", "/messages", "/messages/sample", "/notifications",
-      "/provider/calendar", "/login", "/services", "/admin", "/provider", "/admin/verifications", "/admin/verifications/A"];
+      "/provider/calendar", "/login", "/services", "/admin", "/provider", "/admin/verifications", "/admin/verifications/A",
+      "/admin/privacy-requests", "/admin/privacy-requests/sample", "/admin/audit"];
     assert.equal(response.status, implemented.includes(route) ? 200 : 404, route);
+    if (route.startsWith("/admin/")) assert.match(response.headers.get("cache-control") ?? "", /no-store/);
     assert.doesNotMatch(await response.text(), /Design preview|Studio A|Application A/);
   }
   console.log("PASS production isolation", probes.size, "routes", browser.version(), "axe", axe.version);
   await capture();
+  if (process.env.DESIGN_NATIVE_ZOOM === "1") await nativeZoom();
   console.log(JSON.stringify(failures));
   await interactions();
   assert.deepEqual(failures, []);

@@ -45,13 +45,15 @@ class Bookings {
     private final Calendars calendars;
     private final Offerings offerings;
     private final ProviderCatalog providers;
+    private final Access access;
     private final ServiceAddresses addresses;
     private final Transitions transitions;
     private final JsonMapper json;
     private final BookingReviews reviews;
 
     Bookings(JdbcTemplate db,BookingPolicy policy,Calendars calendars,Offerings offerings,ProviderCatalog providers,
-             ServiceAddresses addresses,Transitions transitions,JsonMapper json,BookingReviews reviews) {
+               ServiceAddresses addresses,Transitions transitions,JsonMapper json,BookingReviews reviews,Access access) {
+           this.access=access;
         this.db=db; this.policy=policy; this.calendars=calendars; this.offerings=offerings; this.providers=providers;
         this.addresses=addresses; this.transitions=transitions; this.json=json;
         this.reviews=reviews;
@@ -139,7 +141,9 @@ class Bookings {
     UUID direct(Actor actor,Create body) {
         var offer=offerings.lockPublished(body.offeringId());
         UUID provider=offer.provider().id();
-        if (providers.account(provider,false).equals(actor.id())) throw forbidden();
+        UUID owner=providers.account(provider,false);
+        if (owner.equals(actor.id())) throw forbidden();
+        access.lockActiveForWork(owner);
         version(body.offerVersion(),offer.version());
         check(offer.priceMode()==Offerings.PriceMode.FIXED);
         var address=addresses.snapshot(actor.id(),body.addressId());

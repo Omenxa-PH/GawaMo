@@ -101,6 +101,8 @@
 .queue-links strong { font-size: var(--section); min-width: 2ch; color: var(--ink); }
 .queue-links svg { margin-left: auto; }
 .queue-list.stack { gap: 0; }
+.audit-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--s4); }
+.audit-filters .field, .audit-filters input { min-width: 0; }
 .workspace .queue-list .entry { gap: var(--s3); padding-block: var(--s5); }
 .queue-list .entry .row a { display: inline-flex; align-items: center; min-height: 44px; }
 .queue-list .entry p { font-size: var(--small); }

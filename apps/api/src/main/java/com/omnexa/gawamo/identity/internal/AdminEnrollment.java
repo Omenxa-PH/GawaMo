@@ -28,8 +28,8 @@ public final class AdminEnrollment {
         UUID owner=UUID.fromString(console.readLine("Supervising owner's approval reference (UUID): "));
         UUID witness=recovery?UUID.fromString(console.readLine("Independent identity review reference (UUID): ")):null;
         if (owner.equals(witness)) throw new IllegalArgumentException("Separate verification required");
-        String role=recovery?null:console.readLine("Scope (ADMIN_VERIFIER, ADMIN_OPS, ADMIN_AUDITOR, ADMIN_SUPPORT): ");
-        if (!recovery && !Set.of("ADMIN_VERIFIER","ADMIN_OPS","ADMIN_SUPPORT","ADMIN_AUDITOR").contains(role))
+        String role=recovery?null:console.readLine("Scope (ADMIN_VERIFIER, ADMIN_OPS, ADMIN_AUDITOR, ADMIN_SUPPORT, ADMIN_PRIVACY): ");
+        if (!recovery && !Set.of("ADMIN_VERIFIER","ADMIN_OPS","ADMIN_SUPPORT","ADMIN_AUDITOR","ADMIN_PRIVACY").contains(role))
             throw new IllegalArgumentException("Invalid staff scope");
         char[] password=console.readPassword("New password (12 to 256 characters): ");
         if (Character.codePointCount(password,0,password.length)<12 || password.length>256 || new String(password).isBlank()) throw new IllegalArgumentException("Invalid password");

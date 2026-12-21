@@ -2,11 +2,28 @@
 
 **Current phase:** P09 (quality)
 
-**Gate:** NOT_STARTED (P08 approved; P09 quality verification pending)
+**Gate:** BLOCKED (P09 candidate evidence incomplete; no staging or launch approval)
 
 **Owner approval:** P00, [P01](#p01-owner-approval) and [P02](#p02-owner-approval) approved on 2026-12-20. [P03](#p03-owner-approval), [P04](#p04-owner-approval), [P05](#p05-owner-approval), [P06](#p06-owner-approval), [P07](#p07-owner-approval) and [P08](#p08-owner-approval) approved on 2026-12-21.
 
 The [P05 local checks](#p05-local-checks) and [hosted verification](#p05-hosted-verification) passed. [P06 local verification](#p06-communication-handoff) passed and the owner approved the local phase. The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
+
+## P09 owner approval
+
+On 2026-12-22 the owner replied "I approved it" to the [P09 handoff](#p09-quality-handoff). Approval covers the reviewed local candidate on `p05-booking`, tree `9345f2232fdae44e2cd3ba1c4c8a2bef634ce517` before this tracking update. This is a working-tree snapshot, not a commit. With the candidate comparison index, `git diff --exit-code --stat 9345f2232fdae44e2cd3ba1c4c8a2bef634ce517` passed (exit 0) and `git ls-files --others --exclude-standard` found no extra files. No application tests were rerun for this documentation-only update.
+
+The [mandatory checks](../PLANS.md#gates) remain separate from owner approval. T16, T18 and T20 lack required evidence. P09 stays BLOCKED and P10 remains NOT_STARTED. This approval does not supply legal sign-off or authorize publication, staging or launch.
+
+## P09 quality handoff
+
+2026-12-21/22 Manila, `p05-booking`, local HEAD `c36c885a3a36119e67ddc1194dc536f128641714`. Uncommitted P09 changes relative to published snapshot `34f90cfd2e338d480eb4f5fa31db4bc0a2d8169b`. Compare initial P09 tree `4664d270872f38c16300097dc39c0e0f1b14628a` with `60df7022f6bd643a98f720eb64d0e12036aa44da` for the tested ADR-025 source, contract, tests and client, before follow-up guides and tracking. [Release report](p09/README.md) contains the route inventory, [commands and results](p09/README.md#command-register), [screenshots and load evidence](p09/README.md#screen-and-performance-evidence), [inventory artifacts](p09/README.md#inventory-artifacts) and [prioritized defects](p09/README.md#priorities-and-decisions). No P09 commit, push or deployment.
+
+- [R01-R11 regression and R12-R14](TRACEABILITY.md#p09-candidate-evidence): V11 supervised synthetic privacy cases, guarded deactivation, count-only retention rehearsal and offline feedback. ADR-025 resolves the missing auditor API and page: MFA `ADMIN_AUDITOR`, V12 read-only projection, audited search, OpenAPI 0.9.0 and generated client. The [approved scope](../docs/02-decisions.md#p09-candidate-decisions) does not authorize real data or certify the [PIA and operational procedures](../docs/09-security.md#privacy-operations-synthetic-only).
+- PASS local: contracts, typecheck, lint, 8 web tests, packaged build, smoke, identity, design and booking journeys. 12 Java unit and 30 integration tests passed; both opt-in integrations skipped in the main run passed separately (catalog and load). Fresh, repeat and staged upgrade through V12. Spring, OpenAPI and guide matched; [105/105 operations with successful assertions](p09/contract-assertions.json). All 42 Next pages inventoried. [Cold mobile LCP 1,256 ms](p09/mobile.json). [15 native Chrome 200% views](p09/zoom.json) passed automated checks. Source secret-only scan zero matches; retained 360-component SBOM. Candidate Compose stopped, volumes retained.
+- [T21 V12 synthetic run](p09/adr025-load.json.gz): 100 virtual users, 12,000 steady requests, 15.004 ms read p95 and 33.116 ms pending booking p95, zero unexpected errors. All 1,356 successful creates including ramp matched pending rows. Local only, no staging or production capacity claim.
+- BLOCKED: [T16 role and ownership evidence incomplete; T18 human screen-reader and visual review missing; T20 independent dependency and image results absent](p09/README.md#outstanding-review-record). Real notice, terms, privacy/legal review, secure delivery, retention exceptions and operational readiness remain launch blockers.
+
+Remain at [P09](../prompts/P09-quality.md) until the required evidence is complete. [P10](../prompts/P10-deployment.md) would repeat T21 on authorized staging and prove T22.
 
 ## Frontend refresh before P09
 
@@ -76,7 +93,7 @@ NOT RUN for the photo update: production web build, full regression suite, other
 | P06 | APPROVED | Local working-tree diff · [approval and verification](#p06-owner-approval) | Owner · 2026-12-21 |
 | P07 | APPROVED | Local working-tree diff · [approval and verification](#p07-owner-approval) | Owner · 2026-12-21 |
 | P08 | APPROVED | `c36c885a3a36119e67ddc1194dc536f128641714` · [approval and checks](#p08-owner-approval) | Owner · 2026-12-21 |
-| P09 | NOT_STARTED | — | — |
+| P09 | BLOCKED | [Candidate evidence and remaining gates](#p09-quality-handoff) | [Owner approved candidate, 2026-12-22](#p09-owner-approval) |
 | P10 | NOT_STARTED | — | — |
 | P11 | DEFERRED | — | — |
 | P12 | DEFERRED | — | — |

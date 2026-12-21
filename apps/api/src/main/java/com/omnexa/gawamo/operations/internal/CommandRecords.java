@@ -1,6 +1,9 @@
 package com.omnexa.gawamo.operations.internal;
 
 import java.security.MessageDigest;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.slf4j.MDC;
@@ -8,13 +11,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import tools.jackson.databind.json.JsonMapper;
+import com.omnexa.gawamo.operations.api.AuditEvents;
 import com.omnexa.gawamo.shared.*;
 import com.omnexa.gawamo.shared.web.Failure;
+import com.omnexa.gawamo.shared.web.Page;
 import static com.omnexa.gawamo.shared.security.Secrets.hash;
 
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
-class CommandRecords implements Audit, Idempotency {
+class CommandRecords implements Audit, AuditEvents, Idempotency {
     private final JdbcTemplate db;
     private final JsonMapper mapper;
 
@@ -29,6 +34,32 @@ class CommandRecords implements Audit, Idempotency {
                 INSERT INTO operations.audit_log(actor_user_id,action,target_type,target_id,reason,request_id)
                 VALUES(?,?,?,?,?,?)
                 """, actor, action, targetType, target, reason, request == null ? UUID.randomUUID() : UUID.fromString(request));
+    }
+
+    public Page<Event> search(UUID auditor, String action, UUID targetId, Instant from, Instant to, String cursor, int limit) {
+        String query = "SELECT id, occurred_at AS created_at, action, target_type FROM operations.audit_search WHERE true";
+        var args = new ArrayList<Object>();
+        if (action != null) {
+            query += " AND action = ?";
+            args.add(action);
+        }
+        if (targetId != null) {
+            query += " AND target_id = ?";
+            args.add(targetId);
+        }
+        if (from != null) {
+            query += " AND occurred_at >= ?";
+            args.add(Timestamp.from(from));
+        }
+        if (to != null) {
+            query += " AND occurred_at < ?";
+            args.add(Timestamp.from(to));
+        }
+        var page = Page.query(db, query, (row, index) -> new Event(row.getObject("id", UUID.class),
+                row.getTimestamp("created_at").toInstant(), row.getString("action"), row.getString("target_type")),
+                cursor, limit, args.toArray());
+        record(auditor, "AUDIT_SEARCH", "AUDIT_LOG", auditor, null);
+        return page;
     }
 
     public UUID once(UUID actor, String scope, UUID key, Object payload, int status, Supplier<UUID> mutation) {

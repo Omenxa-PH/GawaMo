@@ -124,7 +124,10 @@ class BookingController {
     Quotes.View submit(@PathVariable UUID id,@RequestHeader("Idempotency-Key") UUID key,@RequestBody Quotes.Create body) {
         Actor actor=access.require("PROVIDER");
         return commands.run(actor.id(),"job-requests/"+id+"/quotes",key,body,201,
-                () -> quotes.submit(actor,id,body),ref -> quotes.own(actor,ref));
+                () -> {
+                    access.lockActiveForWork(actor.id());
+                    return quotes.submit(actor,id,body);
+                },ref -> quotes.own(actor,ref));
     }
 
     @PostMapping("/quotes/{id}/withdraw")

@@ -1,8 +1,8 @@
 # REST API contract (canonical baseline)
 
-## Executable surface through P05
+## Executable surface through P09
 
-[OpenAPI 3.1.1](../contracts/openapi.yaml) version 0.4.0 and the [generated client](../packages/api-client/index.d.ts) define 69 operations through booking confirmation and cancellation. Work start, completion, payment, trust and communication remain design targets. The private management listener serves liveness and database readiness. The API generates a UUID in `X-Request-ID` for each request. Missing routes return the problem format below with the same ID and a `urn:uuid:` instance. Caller-supplied IDs, query values and exception details stay out of the problem body.
+[OpenAPI 3.1.1](../contracts/openapi.yaml) version 0.9.0 and the [generated client](../packages/api-client/index.d.ts) define 105 operations including communication, completion, cash, reviews, disputes, the local/test privacy workflow and [redacted audit search](#redacted-audit-search). The private management listener serves liveness and database readiness. The API generates a UUID in `X-Request-ID` for each request. Missing routes return the problem format below with the same ID and a `urn:uuid:` instance. Caller-supplied IDs, query values and exception details stay out of the problem body.
 
 Base /api/v1, UTF-8 JSON except upload stream. For each phase, write/update executable contracts/openapi.yaml with exact schemas, examples, auth and errors for that phase; generate client; lint and test. Do not expose a route from later phase until implemented. Routes below are relative to base. Clients do not construct IDs, statuses, currency, ownership or totals.
 
@@ -37,7 +37,7 @@ Notation: ? optional; [] array. All response fields mapped explicitly; internal 
 
 Send the configured Origin and get a fresh csrfToken before a write, including pre-auth, empty commands and DELETE. Send JSON content type even for empty commands. The `GAWAMO_SESSION` cookie is HttpOnly and rotates on login and MFA. Unverified or pending staff can inspect their own Actor and log out. They cannot use private operational endpoints. An actor's role list alone provides no proof of elevation. Email links carry a fragment, consumed by an explicit POST. Local test consents use `local-v1`.
 
-Privacy kinds are ACCESS, CORRECTION, DELETION and DEACTIVATION. Create and list return receipts with only id and status. Staff processing is deferred. Asset creation returns 201 with a scan result. Only CLEAN permits access and attachment. A scanner failure leaves PENDING. Verification files are available as private downloads to the owner or an eligible verifier while submitted. Status checks follow the same scope. See [P03 limits](P03-identity.md#security-and-operating-limits).
+Privacy kinds are ACCESS, CORRECTION, DELETION and DEACTIVATION. Create and list return receipts with only id and status. See [staff processing](#privacy-operations-p09). Asset creation returns 201 with a scan result. Only CLEAN permits access and attachment. A scanner failure leaves PENDING. Verification files are available as private downloads to the owner or an eligible verifier while submitted. Status checks follow the same scope. See [P03 limits](P03-identity.md#security-and-operating-limits).
 
 | Method path | Actor | Input → result |
 |---|---|---|
@@ -177,10 +177,24 @@ Notification destinations use `resourceType` and `resourceId`. `BOOKING` and `RE
 | GET /admin/reviews | AS | ?visibility,cursor → page AdminReview |
 | POST /admin/reviews/{id}/hide | AS | {expectedVersion,reason} → AdminReview |
 | POST /admin/reviews/{id}/restore | AS | {expectedVersion,reason} → AdminReview |
-| GET /admin/audit | AA | ?action,targetId,from,to,cursor → page redacted Audit |
+| GET /admin/audit | AA | ?action,targetId,from,to,cursor,limit → page redacted Audit |
 
-P07 introduced `GET /api/v1/bookings/{id}/cash`. It never inserts, updates or repairs records on read. A cancellation before confirmation has no record. The client can retry the same GET when reconciliation is pending. P08 adds exact-centavo cash report and acknowledgment and participant/support disputes. Dispute `reason` and `resolution` are 1–500 characters; `details` is 1–2,000. Cash commands check the cash record's version, and support commands check the case version. Support cannot set a booking or cash status directly. Review routes remain pending in P08.
-Privacy request handling operational UI/export/deletion procedures in P09; approve exact admin routes before implementing.
+P07 introduced `GET /api/v1/bookings/{id}/cash`. It never inserts, updates or repairs records on read. A cancellation before confirmation has no record. The client can retry the same GET when reconciliation is pending. P08 adds exact-centavo cash report and acknowledgment and participant/support disputes. Dispute `reason` and `resolution` are 1–500 characters; `details` is 1–2,000. Cash commands check the cash record's version, and support commands check the case version. Support cannot set a booking or cash status directly. P08 also implements completed-customer reviews, public aggregates and support moderation.
+
+## Redacted audit search
+
+ADR-025: elevated `ADMIN_AUDITOR` only. Optional exact `action`, `targetId` UUID, inclusive `from` and exclusive `to` UTC instants; require `from < to` when both are supplied. Newest `occurredAt`, then event `id`, descending. Opaque cursor; limit defaults to 20, range 1-50. Each item contains only `id`, `occurredAt`, `action`, `targetType`. Successful page reads append an audit event without filters. No export, actor, target ID, reason, request ID or metadata in the response. Private, no-store.
+
+## Privacy operations (P09)
+
+[ADR-023](02-decisions.md#p09-candidate-decisions): local/test synthetic records only, elevated ADMIN_PRIVACY, no self-cases. Queue and detail reads are audited. No export or erasure endpoint. Commands return metadata only, require CSRF, Origin, idempotency and expectedVersion. Refetch on stale conflict.
+
+| Method path | Input and result |
+|---|---|
+| GET /admin/privacy-requests | cursor,limit; open and own in-review metadata (id,kind,status,createdAt,version) |
+| POST /admin/privacy-requests/{id}/claim * | expectedVersion; atomically assign to caller |
+| GET /admin/privacy-requests/{id} | assigned in-review case only; metadata plus optional description |
+| POST /admin/privacy-requests/{id}/resolve * | expectedVersion, outcome, reason (1-500); HANDOFF for access/correction, PRESERVED for deletion, DEACTIVATED for guarded deactivation or REFUSED for any |
 
 ## Example direct booking (illustrative UUID placeholders; use valid UUID fixtures)
 ```json

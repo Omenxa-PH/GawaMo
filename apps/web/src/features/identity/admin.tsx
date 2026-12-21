@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Badge, Button, Field } from "../../components/ui/controls";
 import { Icon } from "../../components/ui/icon";
 import { get, write, type Schema } from "../../lib/api";
+import { instant, usePager } from "../booking/shared";
 import { fields, useAction, useLoad, value } from "./common";
 
 const date = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
@@ -13,39 +14,97 @@ export function AdminHome({ actor }: { actor: Schema["Actor"] }) {
   const queues = useLoad(async signal => {
     const counts: { title: string; count: number; href: string }[] = [];
     for (const role of actor.roles) {
-      if (role !== "ADMIN_VERIFIER" && role !== "ADMIN_OPS" && role !== "ADMIN_SUPPORT") continue;
+      const privacy = role === "ADMIN_PRIVACY";
+      if (!privacy && role !== "ADMIN_VERIFIER" && role !== "ADMIN_OPS" && role !== "ADMIN_SUPPORT") continue;
       const verifier = role === "ADMIN_VERIFIER";
       const support = role === "ADMIN_SUPPORT";
-      const href = verifier ? "/admin/verifications" : support ? "/admin/disputes" : "/admin/providers";
+      const href = privacy ? "/admin/privacy-requests" : verifier ? "/admin/verifications" : support ? "/admin/disputes" : "/admin/providers";
       let cursor = "";
       let count = 0;
       do {
-        const query = { status: verifier ? "SUBMITTED" : support ? "OPEN" : "SUSPENDED", limit: "50", ...(cursor ? { cursor } : {}) };
+        const query = { ...(privacy ? {} : { status: verifier ? "SUBMITTED" : support ? "OPEN" : "SUSPENDED" }), limit: "50", ...(cursor ? { cursor } : {}) };
         const page = await get(href, { signal, query });
         count += page.items.length;
         cursor = page.nextCursor ?? "";
       } while (cursor);
-      counts.push({ title: verifier ? "Awaiting verification" : support ? "Open disputes" : "Suspended providers", count,
+      counts.push({ title: privacy ? "Privacy requests" : verifier ? "Awaiting verification" : support ? "Open disputes" : "Suspended providers", count,
         href: role === "ADMIN_OPS" ? `${href}?status=SUSPENDED` : href });
     }
     return counts;
   });
   return <>
     <div className="row workspace-heading"><h1>Administration</h1>
-      <Button variant="secondary" disabled={!queues.data} onClick={queues.reload}>Refresh queues</Button>
+      {!!queues.data?.length && <Button variant="secondary" onClick={queues.reload}>Refresh queues</Button>}
     </div>
     {queues.data ? <section className="agenda stack">
-      <h2>Work queues</h2>
-      <div className="queue-links">
+      <h2>{queues.data.length ? "Work queues" : "Administration tools"}</h2>
+      {!!queues.data.length && <div className="queue-links">
         {queues.data.map(queue => <a key={queue.href} href={queue.href}>
           <strong>{queue.count}</strong>{queue.title}<Icon name="arrow" />
         </a>)}
-      </div>
+      </div>}
       <nav className="workspace-shortcuts" aria-label="Administration tools">
+        {actor.roles.includes("ADMIN_AUDITOR") && <a href="/admin/audit"><Icon name="clock" />Search audit log<Icon name="arrow" /></a>}
         {actor.roles.includes("ADMIN_SUPPORT") && <a href="/admin/reviews"><Icon name="chat" />Review moderation<Icon name="arrow" /></a>}
         {actor.roles.includes("ADMIN_OPS") && <a href="/admin/categories"><Icon name="list" />Manage categories<Icon name="arrow" /></a>}
       </nav>
     </section> : queues.fallback}
+  </>;
+}
+
+const auditTime = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Manila" });
+
+export function AuditSearch() {
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [timeError, setTimeError] = useState("");
+  const pager = usePager();
+  const query = { ...filters, ...pager.query };
+  const page = useLoad(signal => get("/admin/audit", { signal, query }), JSON.stringify(query));
+  function search(next: Record<string, string>) {
+    setTimeError("");
+    pager.first();
+    setFilters(next);
+    page.reload();
+  }
+  return <>
+    <h1>Audit log</h1>
+    <form method="post" role="search" aria-label="Audit log" className="stack" autoComplete="off"
+      onReset={() => search({})} onSubmit={event => {
+        const form = fields(event);
+        const action = value(form, "action").trim();
+        const targetId = value(form, "targetId").trim();
+        const from = value(form, "from");
+        const to = value(form, "to");
+        if (from && to && from >= to) {
+          setTimeError("Choose an end time after the start time.");
+          event.currentTarget.querySelector<HTMLInputElement>("#to")?.focus();
+          return;
+        }
+        search({ ...(action && { action }), ...(targetId && { targetId }),
+          ...(from && { from: instant(from) }), ...(to && { to: instant(to) }) });
+      }}>
+      <div className="audit-filters">
+        <Field id="action" name="action" label="Action code" maxLength={100} />
+        <Field id="targetId" name="targetId" label="Target ID" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" />
+        <Field type="datetime-local" id="from" name="from" label="From (Manila)" />
+        <Field type="datetime-local" id="to" name="to" label="Before (Manila)" error={timeError} />
+      </div>
+      <div className="row"><Button type="submit"><Icon name="search" />Search</Button>
+        <Button type="reset" variant="secondary">Clear filters</Button></div>
+    </form>
+    <section className="stack queue-list" aria-label="Audit results">
+      <p role="status">{page.data && (page.data.items.length ?
+        `${page.data.items.length} ${page.data.items.length === 1 ? "event" : "events"} on this page` : "No matching events.")}</p>
+      {page.data ? <>
+        {page.data.items.map(item => <article className="entry" key={item.id}>
+          <div className="row"><strong>{item.action}</strong>
+            <time dateTime={item.occurredAt}>{auditTime.format(new Date(item.occurredAt))} Manila</time></div>
+          <small>Target type: {item.targetType}</small>
+          <small>Event ID: {item.id}</small>
+        </article>)}
+        {pager.links(page.data.nextCursor)}
+      </> : page.fallback}
+    </section>
   </>;
 }
 

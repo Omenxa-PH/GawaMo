@@ -11,13 +11,14 @@ Canonical state vocabulary. States not listed require approved ADR and updates t
 | ADMIN_VERIFIER | provisioned admin + MFA; review submitted applications and required private evidence; audit evidence access |
 | ADMIN_OPS | provisioned + MFA; category/area and provider suspension/reinstatement; no unrestricted private documents |
 | ADMIN_SUPPORT | provisioned + MFA; dispute/review moderation and scoped booking support; evidence on case only |
-| ADMIN_AUDITOR | provisioned + MFA; redacted audit reads |
+| ADMIN_AUDITOR | provisioned + MFA; search redacted audit events only (ADR-025). Each successful page read records AUDIT_SEARCH without filter values. No export or case actions. |
+| ADMIN_PRIVACY | separately provisioned + MFA; local/test synthetic queue, assigned in-review detail and resolution only; no self-cases |
 Account role and object ownership both checked. No public admin signup. Disabled accounts and revoked sessions denied; suspension blocks new jobs/publishing/quotes, existing confirmed jobs visible for safe completion/support only. Public provider disappears immediately on suspension. Existing quotes by suspended provider cannot be accepted. Admin cannot bypass state transitions or invent manual PSP success.
 Same account cannot book/quote its own provider service. User can hold both customer/provider capabilities. Public reviews anonymized display name as approved product policy; never email or address.
 
 ## P03 identity and verification
 
-Registration creates an UNVERIFIED customer. Only a valid one-time email link activates it. A password reset revokes all sessions. Each staff action requires a current active account, the matching admin scope, an available enrolled factor and a session elevated by TOTP. Pending staff sessions can verify MFA or log out. A privacy request starts OPEN, including DEACTIVATION. Processing and preservation checks are due in P09.
+Registration creates an UNVERIFIED customer. Only a valid one-time email link activates it. A password reset revokes all sessions. Each staff action requires a current active account, the matching admin scope, an available enrolled factor and a session elevated by TOTP. Pending staff sessions can verify MFA or log out. A privacy request starts OPEN, including DEACTIVATION. Under ADR-023, claim moves it to IN_REVIEW; only the assignee may resolve with a reason (RESOLVED). No erasure. Reviewed disablement revokes sessions and requires a nonstaff account clear of live bookings, open requests, submitted quotes, holds and unresolved cash including pending reconciliation.
 
 Local applicants attest to synthetic adult solo status. A draft can be empty or contain one clean, owner-held VERIFICATION asset of type SYNTHETIC_ID with an expiry date. Submit, approval and reinstatement require one document valid through today in Manila. A verifier must decide the submitted document and give a reason for either outcome. Only an accepted document permits approval. The verifier can reject expired evidence, cannot decide their own application and loses evidence access when the review closes. Operations require a reason to suspend or reinstate and have no verifier rights. Real credential rules and trade remain closed. P04 allows local synthetic catalog publication under ADR-018.
 

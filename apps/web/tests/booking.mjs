@@ -1,7 +1,7 @@
 /* global console, document, window */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
 import { json } from "node:stream/consumers";
@@ -97,6 +97,107 @@ async function checkWorkspace(page, name) {
     await check(page, `${name}-${width}`);
   }
   await page.setViewportSize(original);
+}
+
+async function coldMobile() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const session = await page.context().newCDPSession(page);
+  await session.send("Network.enable");
+  await session.send("Network.setCacheDisabled", { cacheDisabled: true });
+  await session.send("Network.emulateNetworkConditions", {
+    offline: false, latency: 150, downloadThroughput: 1600000 / 8, uploadThroughput: 750000 / 8,
+  });
+  await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.addInitScript(() => {
+    new window.PerformanceObserver(list => {
+      window.lastPaint = list.getEntries().at(-1).startTime;
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+  });
+  await page.goto(origin, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => window.lastPaint > 0);
+  const lcpMs = await page.evaluate(() => window.lastPaint);
+  await mkdir(output, { recursive: true });
+  await writeFile(join(output, "mobile.json"), JSON.stringify({ browser: browser.version(), lcpMs, targetMs: 2500 }));
+  await check(page, "cold-mobile");
+  await page.close();
+  return lcpMs;
+}
+
+async function staffPage(session) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: "UTC" });
+  const separator = session.indexOf("=");
+  await page.context().addCookies([{ name: session.slice(0, separator), value: session.slice(separator + 1),
+    url: origin, httpOnly: true, sameSite: "Lax" }]);
+  return page;
+}
+
+async function reviewPrivacy() {
+  const operator = await staffPage(fixture.privacy.session);
+  const queue = origin + "/admin/privacy-requests";
+  const shell = await operator.goto(queue);
+  assert.match(shell.headers()["cache-control"], /no-store/);
+  const row = operator.getByRole("article").filter({ hasText: fixture.privacy.request.slice(0, 8) });
+  await row.waitFor();
+  assert.equal(await operator.getByText("Synthetic access request").count(), 0);
+  await checkWorkspace(operator, "privacy-queue");
+  await row.getByRole("button", { name: "Claim request" }).press("Enter");
+  await operator.waitForURL(`${queue}/${fixture.privacy.request}`);
+  await text(operator, "Synthetic access request");
+  await checkWorkspace(operator, "privacy-detail");
+  const outcome = operator.getByLabel("Outcome");
+  await outcome.focus();
+  await operator.keyboard.type(await outcome.locator('option[value="HANDOFF"]').innerText());
+  assert.equal(await outcome.inputValue(), "HANDOFF");
+  await operator.keyboard.press("Tab");
+  assert.ok(await operator.getByLabel(/Review reason/).evaluate(field => field.matches(":focus")));
+  await operator.keyboard.type("Synthetic handoff verified");
+  await operator.keyboard.press("Tab");
+  await operator.keyboard.press("Space");
+  assert.ok(await operator.getByRole("checkbox").isChecked());
+  await operator.keyboard.press("Tab");
+  assert.ok(await operator.getByRole("button", { name: "Resolve request" }).evaluate(button => button.matches(":focus")));
+  await operator.keyboard.press("Enter");
+  await text(operator, "Request resolved");
+  assert.equal(await operator.getByText("Synthetic access request").count(), 0);
+  await operator.close();
+}
+
+async function auditReview() {
+  const auditor = await staffPage(fixture.auditor);
+  await auditor.goto(origin + "/admin");
+  await auditor.getByRole("link", { name: "Search audit log" }).press("Enter");
+  await auditor.waitForURL(origin + "/admin/audit");
+  const results = auditor.getByRole("region", { name: "Audit results" });
+  await results.getByRole("article").first().waitFor();
+  const action = auditor.getByLabel("Action code");
+  await action.focus();
+  await auditor.keyboard.type("PRIVACY_RESOLVED");
+  await auditor.keyboard.press("Tab");
+  await auditor.keyboard.type(fixture.privacy.request);
+  await auditor.keyboard.press("Enter");
+  await text(auditor, "1 event on this page");
+  await results.getByText("PRIVACY_RESOLVED", { exact: true }).waitFor();
+  const resultText = await results.innerText();
+  assert.ok(!resultText.includes(fixture.privacy.request));
+  assert.doesNotMatch(resultText, /Synthetic (access request|handoff verified)/);
+  assert.equal(new URL(auditor.url()).search, "");
+  await checkWorkspace(auditor, "audit");
+  await fill(auditor, "From (Manila)", "2026-01-02T08:00");
+  await fill(auditor, "Before (Manila)", "2026-01-01T08:00");
+  await button(auditor, "Search");
+  await auditor.getByRole("alert").filter({ hasText: "Choose an end time after the start time." }).waitFor();
+  assert.ok(await auditor.getByLabel("Before (Manila)").evaluate(field => field.matches(":focus")));
+  await fill(auditor, "From (Manila)", "2025-12-31T08:00");
+  const search = auditor.waitForResponse(response => new URL(response.url()).searchParams.get("from") === "2025-12-31T00:00:00.000Z");
+  await button(auditor, "Search");
+  assert.match((await search).headers()["cache-control"], /no-store/);
+  await text(auditor, "No matching events.");
+  await button(auditor, "Clear filters");
+  assert.equal(await action.inputValue(), "");
+  await button(auditor, "Next page");
+  await button(auditor, "First page");
+  await results.getByRole("article").first().waitFor();
+  await auditor.close();
 }
 
 async function discovery() {
@@ -209,10 +310,7 @@ async function finishQuote(customer, provider, bookingPath) {
   } while (!expired && Date.now() < deadline);
   assert.ok(expired, "The synthetic scenario clock moved to the booked time");
   await Promise.all([renew(customer, "customer"), renew(provider, "provider")]);
-  const support = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: "UTC" });
-  const separator = fixture.supportSession.indexOf("=");
-  await support.context().addCookies([{ name: fixture.supportSession.slice(0, separator),
-    value: fixture.supportSession.slice(separator + 1), url: origin, httpOnly: true, sameSite: "Lax" }]);
+  const support = await staffPage(fixture.supportSession);
 
   await provider.goto(origin + "/provider" + bookingPath);
   await button(provider, "Start work");
@@ -354,8 +452,14 @@ try {
     web.once("exit", () => reject(new Error("Next exited before startup")));
     web.stdout.on("data", data => { if (/ready in/i.test(data.toString())) resolve(); });
   });
+  const lcpMs = output ? await coldMobile() : null;
+  await reviewPrivacy();
+  await auditReview();
   await discovery();
   const customer = await login("customer", 360);
+  const receipts = await customer.request.get(origin + "/api/v1/me/privacy-requests");
+  assert.match(receipts.headers()["cache-control"], /no-store/);
+  assert.deepEqual((await receipts.json()).items, [{ id: fixture.privacy.request, status: "RESOLVED" }]);
   const provider = await login("provider", 1024);
   await provider.getByRole("heading", { name: "My account" }).waitFor();
   await checkWorkspace(provider, "account");
@@ -381,6 +485,16 @@ try {
   await customer.locator(`input[value="${fixture.day}T01:00:00Z"]`).check();
   await fill(customer, "Notes (optional)", "Private entry marker");
   await text(customer, "Private street marker");
+  await customer.context().setOffline(true);
+  const offline = customer.getByText(/You are offline/);
+  await offline.waitFor();
+  await check(customer, "offline-booking");
+  await customer.context().setOffline(false);
+  await offline.waitFor({ state: "hidden" });
+  assert.equal(await customer.getByLabel("Notes (optional)").inputValue(), "Private entry marker");
+  assert.deepEqual(await customer.evaluate(async () => ({
+    caches: await window.caches.keys(), workers: (await window.navigator.serviceWorker.getRegistrations()).length,
+  })), { caches: [], workers: 0 });
   await check(customer, "direct");
   await button(customer, "Send booking request");
   await text(customer, "Pending");
@@ -516,6 +630,7 @@ try {
   console.log("PASS read-only cash pending retry, due and void with accessibility checks");
   console.log("PASS conversation retry, historic read-only state, and customer/provider notice destinations");
   console.log("PASS direct, redaction, conflict, cancellation, calendar, quote comparison and confirmation");
+  if (lcpMs !== null) assert.ok(lcpMs <= 2500, `Cold mobile LCP ${lcpMs}ms exceeds 2500ms`);
 } finally {
   await browser.close();
   web.kill("SIGTERM");

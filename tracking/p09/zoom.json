@@ -1,0 +1,163 @@
+{
+  "browser": "159.0.8154.108",
+  "zoom": "200%",
+  "before": {
+    "windowWidth": 1440,
+    "cssWidth": 1440,
+    "cssHeight": 813,
+    "pixelRatio": 1,
+    "visualScale": 1
+  },
+  "views": {
+    "home": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 1784
+    },
+    "missing": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 813
+    },
+    "explore": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 3017
+    },
+    "search": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 2051
+    },
+    "professional": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 2032
+    },
+    "login": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 1345
+    },
+    "booking": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 2184
+    },
+    "conflict": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 2202
+    },
+    "quotes": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 1964
+    },
+    "messages": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 1786
+    },
+    "requests": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 2324
+    },
+    "calendar": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 1456
+    },
+    "verifications": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 2082
+    },
+    "application": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 1646
+    },
+    "states": {
+      "windowWidth": 1440,
+      "cssWidth": 720,
+      "cssHeight": 406,
+      "pixelRatio": 2,
+      "visualScale": 1,
+      "zoom": 2,
+      "imageWidth": 1440,
+      "imageHeight": 2496
+    }
+  }
+}

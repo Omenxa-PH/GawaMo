@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyQueue, PrivacyReview } from "./privacy";
 import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Shell } from "../../components/layout/shell";
@@ -9,7 +10,7 @@ import { fields, Panel, SignOut, useAction, useLoad, value } from "./common";
 import { Account, Addresses } from "./account";
 import { Application, Profile, ProviderHome } from "./provider";
 import { CategoryManager, OfferingManager } from "../catalog/management";
-import { AdminHome, ProviderQueue, Reviews } from "./admin";
+import { AdminHome, AuditSearch, ProviderQueue, Reviews } from "./admin";
 
 import { BookingDetail, BookingList, BookService } from "../booking/bookings";
 import { JobDetail, JobList, NewRequest, ProviderQueue as JobQueue } from "../booking/requests";
@@ -33,6 +34,8 @@ export function linksFor(roles: Role[]) {
     else links.push({ label: "Apply", href: "/provider/apply", icon: "plus", secondary: true });
   }
   if (roles.includes("ADMIN_VERIFIER")) links.push({ label: "Verification", href: "/admin/verifications", icon: "check", secondary: true });
+  if (roles.includes("ADMIN_AUDITOR")) links.push({ label: "Audit log", href: "/admin/audit", icon: "clock", secondary: true });
+  if (roles.includes("ADMIN_PRIVACY")) links.push({ label: "Privacy requests", href: "/admin/privacy-requests", icon: "list", secondary: true });
   if (roles.includes("ADMIN_OPS")) links.push({ label: "Providers", href: "/admin/providers", icon: "user", secondary: true },
     { label: "Categories", href: "/admin/categories", icon: "list", secondary: true });
   if (roles.includes("ADMIN_SUPPORT")) links.push({ label: "Disputes", href: "/admin/disputes", icon: "info", secondary: true },
@@ -84,11 +87,15 @@ function content(path: string, actor: Schema["Actor"], id?: string): ReactNode {
     case "/provider/offerings": return <OfferingManager />;
     case "/provider/profile": return <Profile />;
     case "/provider/apply": return actor.roles.includes("PROVIDER") ? <Application /> : <Profile create />;
+    case "/admin/audit": return <AuditSearch />;
     case "/admin/categories": return <CategoryManager />;
     case "/admin/disputes": return <DisputeQueue />;
+    case "/admin/privacy-requests": return <PrivacyQueue />;
     case "/admin/reviews": return <ReviewQueue />;
     case "/admin": return <AdminHome actor={actor} />;
-    default: return path.startsWith("/admin/verifications") ? <Reviews id={id} /> : <ProviderQueue id={id} />;
+    default:
+      if (path.startsWith("/admin/privacy-requests/") && id) return <PrivacyReview id={id} />;
+      return path.startsWith("/admin/verifications") ? <Reviews id={id} /> : <ProviderQueue id={id} />;
   }
 }
 
@@ -100,14 +107,16 @@ export function Workspace({ id }: { id?: string }) {
     const actor = await get("/me", { signal });
     if (!actor.emailVerified) return { actor, unverified: true };
     const role: Role = path.startsWith("/admin/verifications") ? "ADMIN_VERIFIER" :
+      (path === "/admin/audit" || (path === "/admin" && actor.roles.includes("ADMIN_AUDITOR"))) ? "ADMIN_AUDITOR" :
       (path.startsWith("/admin/providers") || path === "/admin/categories") ? "ADMIN_OPS" :
       (path.startsWith("/admin/disputes") || path === "/admin/reviews") ? "ADMIN_SUPPORT" :
+      (path.startsWith("/admin/privacy-requests") || (path === "/admin" && actor.roles.includes("ADMIN_PRIVACY"))) ? "ADMIN_PRIVACY" :
       staff ? actor.roles.includes("ADMIN_VERIFIER") ? "ADMIN_VERIFIER" : actor.roles.includes("ADMIN_OPS") ? "ADMIN_OPS" : "ADMIN_SUPPORT" :
       provider && path !== "/provider/apply" ? "PROVIDER" : "CUSTOMER";
     if (!actor.roles.includes(role)) return { actor, denied: true };
     if (staff) {
       try {
-        const queue = role === "ADMIN_VERIFIER" ? "/admin/verifications" : role === "ADMIN_SUPPORT" ?
+        const queue = role === "ADMIN_AUDITOR" ? "/admin/audit" : role === "ADMIN_PRIVACY" ? "/admin/privacy-requests" : role === "ADMIN_VERIFIER" ? "/admin/verifications" : role === "ADMIN_SUPPORT" ?
           path === "/admin/reviews" ? "/admin/reviews" : "/admin/disputes" : "/admin/providers";
         await get(queue, { signal, query: { limit: "1" } });
       } catch (error) {

@@ -973,6 +973,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read redacted audit events as an MFA-elevated auditor
+         * @description Newest first. Each successful read is audited without filter values. No export.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit and list open and assigned synthetic cases as elevated privacy staff */
+        get: operations["listPrivacyCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit and read one in-review synthetic case as the elevated assignee */
+        get: operations["getPrivacyCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy-requests/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign an open synthetic case to the elevated privacy operator */
+        post: operations["claimPrivacyCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy-requests/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a reviewed synthetic disposition as the elevated assignee without erasure */
+        post: operations["resolvePrivacyCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/disputes": {
         parameters: {
             query?: never;
@@ -1625,7 +1713,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "UNVERIFIED" | "ACTIVE" | "DISABLED";
-            roles: ("CUSTOMER" | "PROVIDER" | "ADMIN_VERIFIER" | "ADMIN_OPS" | "ADMIN_SUPPORT" | "ADMIN_AUDITOR")[];
+            roles: ("CUSTOMER" | "PROVIDER" | "ADMIN_VERIFIER" | "ADMIN_OPS" | "ADMIN_SUPPORT" | "ADMIN_AUDITOR" | "ADMIN_PRIVACY")[];
             emailVerified: boolean;
             version: number;
         };
@@ -1683,6 +1771,35 @@ export interface components {
             /** @enum {string} */
             kind: "ACCESS" | "CORRECTION" | "DELETION" | "DEACTIVATION";
             description?: string;
+        };
+        AuditEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            action: string;
+            targetType: string;
+        };
+        PrivacyCase: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "ACCESS" | "CORRECTION" | "DELETION" | "DEACTIVATION";
+            /** @enum {string} */
+            status: "OPEN" | "IN_REVIEW" | "RESOLVED";
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        PrivacyCaseDetail: {
+            request: components["schemas"]["PrivacyCase"];
+            description?: string;
+        };
+        PrivacyResolution: {
+            expectedVersion: number;
+            /** @enum {string} */
+            outcome: "HANDOFF" | "PRESERVED" | "DEACTIVATED" | "REFUSED";
+            reason: string;
         };
         PrivacyRequest: {
             /** Format: uuid */
@@ -4269,6 +4386,157 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminReview"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description Exact event action code */
+                action?: string;
+                targetId?: string;
+                /** @description Inclusive UTC instant */
+                from?: string;
+                /** @description Exclusive UTC instant after from */
+                to?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit events without identities, reasons or payloads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AuditEvent"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    listPrivacyCases: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queue metadata only */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PrivacyCase"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    getPrivacyCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assigned case and optional private request description */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyCaseDetail"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    claimPrivacyCase: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingVersion"];
+            };
+        };
+        responses: {
+            /** @description Assigned case metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyCase"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+            "5XX": components["responses"]["Error"];
+        };
+    };
+    resolvePrivacyCase: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyResolution"];
+            };
+        };
+        responses: {
+            /** @description Resolved case metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyCase"];
                 };
             };
             "4XX": components["responses"]["Error"];

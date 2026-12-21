@@ -80,6 +80,15 @@ The implementation uses the module-schema option in [the data model](06-data.md)
 - Providers may delete their own never-published drafts using an expected version. An offering that has been published can be unpublished and retained. Category deactivation preserves references.
 - An owner explicitly consents to publication of each image. The server may serve the scanned, resized, metadata-stripped copy through an eligible public profile or offering. Private originals and verification evidence remain private. Owners may withdraw consent.
 
+## P09 candidate decisions
+
+Owner selections on 2026-12-21 authorize implementation and testing only, not phase acceptance, legal approval, deployment or use of real records.
+
+- **ADR-023 (R12):** approved synthetic operator contract. Separately provisioned `ADMIN_PRIVACY` with MFA, not a general support grant. Metadata queue, atomic claim, assigned detail and reviewed resolution per [API](08-api.md#privacy-operations-p09). No self-cases. Audit reads and transitions. Verify the requester and record a secure manual handoff for access/correction, preservation or refusal. Only reviewed deactivation may disable a nonstaff account, with session revocation and no outstanding work, money or holds. No general export, automatic erasure or deletion. Forward migration, types and tests required.
+- **ADR-024 (R12):** synthetic, count-only dry run. Strictly older than 24 hours for pending uploads, 30 days since rejection for unneeded rejected verification, 30 days for timestamped log and backup inventories. Linked/held evidence and business, audit and trust histories excluded. Unknown eligibility is blocked. Never mutate data. Real retention, secure delivery, exceptions and restore replay require separate owner/legal approval.
+- **ADR-025 (R11/R12, 2026-12-21):** owner approved [read-only audit search](08-api.md#redacted-audit-search) for the P09 candidate. MFA `ADMIN_AUDITOR` only. Filter by exact action, target UUID and UTC interval. Return event ID, time, action and target type only. Audit successful reads without search values. No export, actor, target ID, reason or other payload. This is not approval for real data, phase acceptance or deployment.
+- **Candidate QA (R13/R14):** WCAG 2.2 AA; cold mobile LCP <=2.5s at 1.6 Mbps down, 750 kbps up, 150ms latency and 4x CPU slowdown. Isolated loopback: 20 fictional providers, 60 offerings, 100 synthetic customers, 100 VUs, 30s ramp and 120s steady, 90% browse/detail/availability and 10% booking commands. Read p95 <500ms, booking p95 <1s, unexpected errors <1%; separate expected conflicts. Repeat on authorized staging. See [tests](11-testing.md).
+
 ## Decisions reserved for later gates
 - Service area expansion and publishable categories. Define real provider eligibility and credential checks per category before enabling trade.
 - Production supervision, independently verified recovery controls, key management and operational readiness for MFA.

@@ -32,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Testcontainers
+@org.springframework.test.annotation.DirtiesContext(classMode=org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"management.server.port=0", "APP_ENV=test", "APP_PUBLIC_BASE_URL=http://localhost"})
@@ -82,7 +83,7 @@ class FoundationIT {
     void validatesFreshMigrationAndRepeatRun() {
         flyway.validate();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1","2","3","4","5","6","7","8","9","10");
+                .containsExactly("1","2","3","4","5","6","7","8","9","10","11","12");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM catalog.categories",Integer.class)).isZero();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("show server_version_num", Integer.class)).isEqualTo(180007);

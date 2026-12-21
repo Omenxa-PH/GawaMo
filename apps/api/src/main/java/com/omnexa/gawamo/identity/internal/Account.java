@@ -73,6 +73,7 @@ class Account implements ServiceAddresses {
     @Override
     public Address snapshot(UUID customer, UUID addressId) {
         check(addressId!=null);
+        sessions.lockActiveForWork(customer);
         Address address=db.query("SELECT * FROM identity.addresses WHERE user_id=? AND id=? FOR SHARE",
                 ADDRESS,customer,addressId).stream().findFirst().orElseThrow(Failure::missing);
         areas.requireActive(address.areaId());

@@ -40,7 +40,8 @@ P03 loads private data only after a same-origin session check. Staff see the aut
 | /admin/providers | admin ops | Provider status, detail via /admin/providers/[providerId], suspend/reinstate | audited reason |
 | /admin/disputes | admin support | Queue/detail /admin/disputes/[disputeId], status/reason/resolution | no arbitrary payment edits |
 | /admin/reviews | admin support | Moderate/hide/restore reviews with reason | audit |
-| /admin/audit | authorized admin | Search redacted records by action/time/target | no exports by default |
+| /admin/privacy-requests | admin privacy | Open and assigned metadata; claim then review at /admin/privacy-requests/[id] | local/test, MFA, no self-cases; confirm requester verification and preservation, explicit disablement confirmation |
+| /admin/audit | MFA ADMIN_AUDITOR | Search by exact action, target UUID and Manila time range; newest events with ID, time, action and target type | Empty, retry, clear and pagination; no actor, target ID in results, reason, metadata or export |
 | /help | public | Links to participant bookings and disputes; emergency-service notice | Published support channels and hours remain launch gated |
 | /privacy, /terms | public | Policy reviewed by owner | Launch gated |
 | /404 and global error | all | clear recovery links, request id when present | no stack trace |

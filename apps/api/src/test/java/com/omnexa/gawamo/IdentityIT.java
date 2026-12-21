@@ -85,6 +85,12 @@ class IdentityIT {
         var v6=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
             .defaultSchema("foundation").target("6").load();
         assertThat(v6.migrate().migrationsExecuted).isEqualTo(1);
+        var v10=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+            .defaultSchema("foundation").target("10").load();
+        assertThat(v10.migrate().migrationsExecuted).isEqualTo(4);
+        var v11=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+            .defaultSchema("foundation").target("11").load();
+        assertThat(v11.migrate().migrationsExecuted).isEqualTo(1);
         p.add("APP_DB_URL",postgres::getJdbcUrl);
         p.add("APP_DB_USER",() -> "gawamo_runtime");
         p.add("APP_DB_PASSWORD",() -> RUNTIME);
@@ -117,8 +123,14 @@ class IdentityIT {
         return new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION));
     }
 
+    private String scenario;
+
+    @AfterAll
+    static void contractEvidence() throws IOException { IdentityContract.writeEvidence(); }
+
     @BeforeEach
-    void startWithFreshPeerBudgets() {
+    void startWithFreshPeerBudgets(TestInfo test) {
+        scenario=test.getTestMethod().orElseThrow().getName();
         // Every scenario shares the loopback peer. Keep peer throttling active within each scenario.
         for (String scope:List.of("auth-ip","bootstrap","upload-ip","catalog-search")) {
             db.update("UPDATE identity.rate_limits SET expires_at=now() WHERE bucket=?",Secrets.hash(scope+":127.0.0.1"));
@@ -149,8 +161,12 @@ class IdentityIT {
                     response.statusCode(),response.body(),response.headers().firstValue("Content-Type").orElse(""));
             return response;
         }
-        JsonNode expect(HttpResponse<byte[]> response,int code) {
+        void expectStatus(HttpResponse<byte[]> response,int code) {
             assertThat(response.statusCode()).as("%s %s",response.request().method(),response.request().uri().getPath()).isEqualTo(code);
+            IdentityContract.verified(scenario,response.request().method(),response.request().uri().getPath().substring(uri.length()),code);
+        }
+        JsonNode expect(HttpResponse<byte[]> response,int code) {
+            expectStatus(response,code);
             if (code==204) return null;
             JsonNode body=json.readTree(response.body());
             if (code>=400) {
@@ -213,7 +229,7 @@ class IdentityIT {
 
     @Test @Order(1)
     void upgradeSessionCsrfTokensThrottleAndRevocation() throws Exception {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         var b=new Browser();
         b.bootstrap();
@@ -293,7 +309,92 @@ class IdentityIT {
         other.get("/me",401);
     }
 
-    Browser admin(String role) throws Exception {
+    @Test
+    void registeredApiMatchesContract() {
+        IdentityContract.verifyRoutes(context.getBean("requestMappingHandlerMapping",
+                org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping.class));
+    }
+
+    @Test @Order(31)
+    void retentionDryRun() { RetentionDryRun.verify(this); }
+
+    @Test @Order(5)
+    void privacyHold() throws Exception { new BookingChecks(this).privacyHold(); }
+
+    @Test @Order(30)
+    void privacyOperations() throws Exception {
+        var customer=new Browser().active();
+        var operator=admin("ADMIN_PRIVACY");
+        var colleague=admin("ADMIN_PRIVACY");
+        String queue="/admin/privacy-requests";
+        for (String kind:List.of("ACCESS","CORRECTION","DELETION","DEACTIVATION")) {
+            String reference=customer.post("/me/privacy-requests",Map.of("kind",kind,"description","Private sample"),201)
+                    .get("id").asString();
+            String path=queue+"/"+reference;
+            customer.get(queue,403);
+            assertThat(operator.get(queue,200).toString()).contains(reference).doesNotContain("Private sample",customer.email);
+            operator.get(path,404);
+            operator.post(path+"/claim",Map.of("expectedVersion",0),200);
+            colleague.get(path,404);
+            assertThat(operator.get(path,200).get("description").asString()).isEqualTo("Private sample");
+            String outcome=switch (kind) {
+                case "DELETION" -> "PRESERVED";
+                case "DEACTIVATION" -> "DEACTIVATED";
+                default -> "HANDOFF";
+            };
+            var body=Map.of("expectedVersion",1,"outcome",outcome,"reason","Reviewed synthetic case");
+            UUID key=UUID.randomUUID();
+            colleague.post(path+"/resolve",body,404);
+            var resolved=operator.write("POST",path+"/resolve",body,key,200);
+            assertThat(resolved.get("status").asString()).isEqualTo("RESOLVED");
+            assertThat(operator.write("POST",path+"/resolve",body,key,200)).isEqualTo(resolved);
+            operator.get(path,404);
+            assertThat(owner().queryForObject("SELECT count(*) FROM operations.audit_log WHERE target_id=? AND action='PRIVACY_RESOLVED'",
+                    Integer.class,UUID.fromString(reference))).isOne();
+            if (!kind.equals("DEACTIVATION")) assertThat(customer.get("/me/privacy-requests",200).toString())
+                    .contains("RESOLVED").doesNotContain("Private sample",outcome);
+        }
+        customer.get("/me",401);
+    }
+
+        @Test @Order(5)
+        void redactedAuditSearch() throws Exception {
+        String route="/admin/audit";
+        new Browser().get(route,401);
+        new Browser().active().get(route,403);
+        admin("ADMIN_SUPPORT").get(route,403);
+        var auditor=admin("ADMIN_AUDITOR");
+        var staff=owner();
+        UUID actor=staff.queryForObject("SELECT id FROM identity.users WHERE email_normalized=?",UUID.class,auditor.email);
+        UUID target=UUID.randomUUID();
+        for (int index=1;index<=3;index++) {
+            staff.update("""
+                INSERT INTO operations.audit_log(id,actor_user_id,action,target_type,target_id,request_id,reason,occurred_at)
+                VALUES(?,?,'SAMPLE_READ','SAMPLE',?,?,'Private sample',?)
+                """,new UUID(0,index),actor,target,UUID.randomUUID(),
+                OffsetDateTime.parse(index==3?"2026-01-02T00:00:00Z":"2026-01-01T00:00:00Z"));
+        }
+        String filters=route+"?action=SAMPLE_READ&targetId="+target+"&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&limit=1";
+        var first=auditor.get(filters,200);
+        var item=first.at("/items/0");
+        assertThat(item.propertyNames()).containsExactlyInAnyOrder("id","occurredAt","action","targetType");
+        assertThat(item.get("id").asString()).isEqualTo(new UUID(0,2).toString());
+        assertThat(item.get("action").asString()).isEqualTo("SAMPLE_READ");
+        var second=auditor.get(filters+"&cursor="+first.get("nextCursor").asString(),200);
+        assertThat(second.at("/items/0/id").asString()).isEqualTo(new UUID(0,1).toString());
+        assertThat(second.get("nextCursor").isNull()).isTrue();
+        assertThat(auditor.get(route+"?targetId="+UUID.randomUUID(),200).get("items").size()).isZero();
+        assertThat(auditor.get(route+"?action=SAMPLE",200).get("items").size()).isZero();
+        assertThat(auditor.get(route+"?action=SAMPLE_READ&from=2026-01-02T00:00:00Z",200).get("items").size()).isOne();
+        for (String query:List.of("limit=51","action=ONE&action=TWO","unknown=value","cursor=bad",
+            "from=2026-01-02T00:00:00Z&to=2026-01-02T00:00:00Z")) auditor.get(route+"?"+query,400);
+        assertThat(staff.queryForObject("""
+            SELECT count(*) FROM operations.audit_log WHERE actor_user_id=? AND action='AUDIT_SEARCH'
+            AND target_id=actor_user_id AND reason IS NULL AND metadata_redacted='{}'::jsonb
+            """,Integer.class,actor)).isEqualTo(5);
+        }
+
+        Browser admin(String role) throws Exception {
         Browser b=new Browser();
         UUID user=UUID.randomUUID();
         byte[] secret=Secrets.random(20);
@@ -307,6 +408,7 @@ class IdentityIT {
                 new Secrets.Vault(MFA_KEY).seal(user,secret));
         b.login();
         b.get("/admin/verifications",403);
+        if (role.equals("ADMIN_AUDITOR")) b.get("/admin/audit",403);
         var bad=b.post("/auth/admin-mfa/challenge",null,200);
         var badInput=Map.of("challengeId",bad.get("challengeId").asString(),"code","invalid");
         b.post("/auth/admin-mfa/verify",badInput,403);
@@ -422,7 +524,7 @@ class IdentityIT {
             assertThat(verifier.get("/admin/verifications?status=SUBMITTED",200).get("items").size()).isEqualTo(1);
             ops.get("/assets/"+asset,404);
             var bytes=verifier.raw("GET","/assets/"+asset,null,new byte[0],null,null,null);
-            assertThat(bytes.statusCode()).isEqualTo(200);
+            verifier.expectStatus(bytes,200);
             assertThat(bytes.body()).isEqualTo(sample());
             String review="/admin/verifications/"+id;
             var app=verifier.get(review,200);
@@ -449,6 +551,8 @@ class IdentityIT {
     void runtimeCannotGrantStaffOrMutateAuditAndDecisions() {
         assertThat(db.queryForObject("""
                 SELECT has_table_privilege('operations.audit_log','UPDATE')
+                    OR has_table_privilege('operations.audit_log','SELECT')
+                    OR has_table_privilege('operations.audit_search','UPDATE')
                     OR has_table_privilege('operations.audit_log','DELETE')
                     OR has_table_privilege('identity.admin_factors','INSERT')
                     OR has_column_privilege('identity.admin_factors','ciphertext','UPDATE')
@@ -569,7 +673,7 @@ class IdentityIT {
         assertThat(available.get("imageUrl").asString()).isEqualTo("/api/v1"+publicOffer+"/image");
         assertThat(available.toString()).doesNotContain(asset,"expectedVersion","imageConsent","status",provider.email);
         var media=visitor.raw("GET",publicOffer+"/image",null,new byte[0],null,null,null);
-        assertThat(media.statusCode()).isEqualTo(200);
+        visitor.expectStatus(media,200);
         assertThat(media.headers().firstValue("Content-Type")).contains("image/jpeg");
         var derivative=ImageIO.read(new ByteArrayInputStream(media.body()));
         assertThat(derivative.getWidth()).isEqualTo(1200);
@@ -582,7 +686,7 @@ class IdentityIT {
         var profileEdit=Map.of("publicName","Synthetic Catalog Provider","bio","Local catalog test","areaIds",List.of(AREA),
                 "profileAssetId",photo,"profileImageConsent",true,"expectedVersion",owner.get("version").asLong());
         owner=provider.write("PATCH","/providers/me/profile",profileEdit,null,200);
-        assertThat(visitor.raw("GET",publicProvider+"/image",null,new byte[0],null,null,null).statusCode()).isEqualTo(200);
+        visitor.expectStatus(visitor.raw("GET",publicProvider+"/image",null,new byte[0],null,null,null),200);
 
         var quote=new HashMap<String,Object>(Map.of("categoryId",categoryId,"title","Synthetic windows",
                 "description","A test quote service","priceMode","QUOTE"));
@@ -728,6 +832,10 @@ class IdentityIT {
         @Test @Order(5)
         @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="booking.browser.port",matches="[1-9][0-9]{0,4}")
         void bookingBrowser() throws Exception { new BookingChecks(this).browser(PASSWORD); }
+
+    @Test @Order(5)
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="candidate.load",matches="true")
+    void candidateLoad() throws Exception { CandidateLoad.run(this); }
 
     @Test @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="catalog.preview",matches="verify|serve")
     void sampleCatalog() throws Exception {

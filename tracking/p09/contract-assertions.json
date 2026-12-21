@@ -1,0 +1,693 @@
+{
+  "acceptBooking" : {
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200, 409 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 409 ],
+    "directCalendarRace" : [ 200, 409 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "privacyHold" : [ 200 ]
+  },
+  "acceptQuote" : {
+    "bookingCompletionLifecycle" : [ 200 ],
+    "competingCustomers" : [ 200, 404, 409 ],
+    "competingQuotes" : [ 200, 404, 409 ],
+    "deadlinesWithoutWorker" : [ 409 ],
+    "participantCommunication" : [ 200 ]
+  },
+  "addAddress" : {
+    "accountOwnershipVersionAndIdempotency" : [ 201 ],
+    "bookingBrowser" : [ 201 ],
+    "bookingClockBoundaries" : [ 201 ],
+    "bookingCompletionLifecycle" : [ 201 ],
+    "cashAndBookingDisputes" : [ 201 ],
+    "cashCommandGuards" : [ 201 ],
+    "cashEventsAndSafeReads" : [ 201 ],
+    "competingCustomers" : [ 201 ],
+    "competingQuotes" : [ 201 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "directCalendarRace" : [ 201 ],
+    "notificationLeaseRecovery" : [ 201 ],
+    "participantCommunication" : [ 201 ],
+    "privacyHold" : [ 201 ]
+  },
+  "addresses" : {
+    "accountOwnershipVersionAndIdempotency" : [ 200 ],
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 403 ]
+  },
+  "applications" : {
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200 ]
+  },
+  "approve" : {
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 400 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ]
+  },
+  "areas" : {
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 200, 400 ]
+  },
+  "assetStatus" : {
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 404 ]
+  },
+  "assignMessageReport" : {
+    "participantCommunication" : [ 204 ]
+  },
+  "cancelBooking" : {
+    "bookingClockBoundaries" : [ 200, 409 ],
+    "bookingCompletionLifecycle" : [ 409 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200, 403, 404 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ]
+  },
+  "challenge" : {
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ],
+    "privacyOperations" : [ 200 ],
+    "redactedAuditSearch" : [ 200 ]
+  },
+  "changeName" : {
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 200, 400, 409 ]
+  },
+  "claimPrivacyCase" : {
+    "privacyHold" : [ 200 ],
+    "privacyOperations" : [ 200 ]
+  },
+  "closeJobRequest" : {
+    "competingQuotes" : [ 200, 404 ],
+    "deadlinesWithoutWorker" : [ 409 ]
+  },
+  "confirmBookingCash" : {
+    "bookingCompletionLifecycle" : [ 200, 403, 409 ],
+    "cashAndBookingDisputes" : [ 200 ]
+  },
+  "confirmBookingCompletion" : {
+    "bookingCompletionLifecycle" : [ 200, 403, 409 ],
+    "cashAndBookingDisputes" : [ 200, 409 ]
+  },
+  "createCategory" : {
+    "bookingBrowser" : [ 201 ],
+    "bookingClockBoundaries" : [ 201 ],
+    "bookingCompletionLifecycle" : [ 201 ],
+    "cashAndBookingDisputes" : [ 201 ],
+    "cashCommandGuards" : [ 201 ],
+    "cashEventsAndSafeReads" : [ 201 ],
+    "catalogPublicationSearchAndRevocation" : [ 201, 409 ],
+    "competingCustomers" : [ 201 ],
+    "competingQuotes" : [ 201 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "directCalendarRace" : [ 201 ],
+    "notificationLeaseRecovery" : [ 201 ],
+    "participantCommunication" : [ 201 ],
+    "privacyHold" : [ 201 ]
+  },
+  "createOffering" : {
+    "bookingBrowser" : [ 201 ],
+    "bookingClockBoundaries" : [ 201 ],
+    "bookingCompletionLifecycle" : [ 201 ],
+    "cashAndBookingDisputes" : [ 201 ],
+    "cashCommandGuards" : [ 201 ],
+    "cashEventsAndSafeReads" : [ 201 ],
+    "catalogPublicationSearchAndRevocation" : [ 201, 400, 403 ],
+    "competingCustomers" : [ 201 ],
+    "competingQuotes" : [ 201 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "directCalendarRace" : [ 201 ],
+    "notificationLeaseRecovery" : [ 201 ],
+    "participantCommunication" : [ 201 ],
+    "privacyHold" : [ 201 ]
+  },
+  "createProfile" : {
+    "bookingBrowser" : [ 201 ],
+    "bookingClockBoundaries" : [ 201 ],
+    "bookingCompletionLifecycle" : [ 201 ],
+    "cashAndBookingDisputes" : [ 201 ],
+    "cashCommandGuards" : [ 201 ],
+    "cashEventsAndSafeReads" : [ 201 ],
+    "catalogPublicationSearchAndRevocation" : [ 201 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 201 ],
+    "competingCustomers" : [ 201 ],
+    "competingQuotes" : [ 201 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "directCalendarRace" : [ 201 ],
+    "notificationLeaseRecovery" : [ 201 ],
+    "participantCommunication" : [ 201 ],
+    "privacyHold" : [ 201 ]
+  },
+  "csrf" : {
+    "accountOwnershipVersionAndIdempotency" : [ 200 ],
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200 ],
+    "mailRetriesPrivatelyThenClearsDeliveryCopy" : [ 200 ],
+    "missingScannerNeverPromotesContent" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ],
+    "privacyOperations" : [ 200 ],
+    "redactedAuditSearch" : [ 200 ],
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 200 ]
+  },
+  "declineBooking" : {
+    "directCalendarRace" : [ 200 ]
+  },
+  "deleteAddress" : {
+    "accountOwnershipVersionAndIdempotency" : [ 204, 404, 409 ]
+  },
+  "deleteAsset" : {
+    "catalogPublicationSearchAndRevocation" : [ 409 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 204, 409 ]
+  },
+  "deleteOfferingDraft" : {
+    "catalogPublicationSearchAndRevocation" : [ 204, 404, 409 ]
+  },
+  "disputeBookingCash" : {
+    "cashAndBookingDisputes" : [ 201, 404, 409 ]
+  },
+  "download" : {
+    "catalogPublicationSearchAndRevocation" : [ 401, 404 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 404 ],
+    "missingScannerNeverPromotesContent" : [ 404 ]
+  },
+  "draft" : {
+    "bookingBrowser" : [ 201 ],
+    "bookingClockBoundaries" : [ 201 ],
+    "bookingCompletionLifecycle" : [ 201 ],
+    "cashAndBookingDisputes" : [ 201 ],
+    "cashCommandGuards" : [ 201 ],
+    "cashEventsAndSafeReads" : [ 201 ],
+    "catalogPublicationSearchAndRevocation" : [ 201 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 201, 404, 409 ],
+    "competingCustomers" : [ 201 ],
+    "competingQuotes" : [ 201 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "directCalendarRace" : [ 201 ],
+    "notificationLeaseRecovery" : [ 201 ],
+    "participantCommunication" : [ 201 ],
+    "privacyHold" : [ 201 ]
+  },
+  "editAddress" : {
+    "accountOwnershipVersionAndIdempotency" : [ 200, 404 ]
+  },
+  "editCategory" : {
+    "catalogPublicationSearchAndRevocation" : [ 200, 409 ]
+  },
+  "editDraft" : {
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200 ]
+  },
+  "editOffering" : {
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "directCalendarRace" : [ 200 ]
+  },
+  "editSchedule" : {
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200, 400, 409 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ]
+  },
+  "forgotPassword" : {
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 202, 429 ]
+  },
+  "getAdminDispute" : {
+    "cashAndBookingDisputes" : [ 200, 403 ]
+  },
+  "getBooking" : {
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "competingQuotes" : [ 200, 404 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200, 401, 404 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "privacyHold" : [ 200 ]
+  },
+  "getBookingCash" : {
+    "cashAndBookingDisputes" : [ 200, 503 ],
+    "cashEventsAndSafeReads" : [ 200, 401, 404, 503 ]
+  },
+  "getConversation" : {
+    "participantCommunication" : [ 200, 404 ]
+  },
+  "getJobRequest" : {
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200, 404 ],
+    "deadlinesWithoutWorker" : [ 200 ]
+  },
+  "getOffering" : {
+    "catalogPublicationSearchAndRevocation" : [ 200, 404 ]
+  },
+  "getOfferingImage" : {
+    "catalogPublicationSearchAndRevocation" : [ 200, 404 ]
+  },
+  "getPrivacyCase" : {
+    "privacyHold" : [ 200 ],
+    "privacyOperations" : [ 200, 404 ]
+  },
+  "getProviderImage" : {
+    "catalogPublicationSearchAndRevocation" : [ 200, 404 ]
+  },
+  "getPublicProvider" : {
+    "bookingCompletionLifecycle" : [ 200, 404 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200, 404 ]
+  },
+  "getReportedMessage" : {
+    "participantCommunication" : [ 200, 403, 404 ]
+  },
+  "getSchedule" : {
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ]
+  },
+  "getSlots" : {
+    "bookingClockBoundaries" : [ 200 ],
+    "directCalendarRace" : [ 200, 400 ]
+  },
+  "hideAdminReview" : {
+    "cashAndBookingDisputes" : [ 200, 403, 409 ]
+  },
+  "listAdminCategories" : {
+    "catalogPublicationSearchAndRevocation" : [ 200, 401, 403 ]
+  },
+  "listAdminDisputes" : {
+    "cashAndBookingDisputes" : [ 200 ]
+  },
+  "listAdminReviews" : {
+    "cashAndBookingDisputes" : [ 200, 403 ]
+  },
+  "listAuditEvents" : {
+    "bookingBrowser" : [ 403 ],
+    "redactedAuditSearch" : [ 200, 400, 401, 403 ]
+  },
+  "listBookingDisputes" : {
+    "cashAndBookingDisputes" : [ 200, 404 ]
+  },
+  "listBookings" : {
+    "directCalendarRace" : [ 200 ]
+  },
+  "listCategories" : {
+    "catalogPublicationSearchAndRevocation" : [ 200 ]
+  },
+  "listConversations" : {
+    "participantCommunication" : [ 200 ]
+  },
+  "listJobRequests" : {
+    "competingQuotes" : [ 200 ]
+  },
+  "listMessageReports" : {
+    "participantCommunication" : [ 200 ]
+  },
+  "listMessages" : {
+    "participantCommunication" : [ 200, 400, 404 ]
+  },
+  "listNotifications" : {
+    "notificationLeaseRecovery" : [ 200 ]
+  },
+  "listOwnOfferings" : {
+    "catalogPublicationSearchAndRevocation" : [ 200 ]
+  },
+  "listPrivacyCases" : {
+    "privacyOperations" : [ 200, 403 ]
+  },
+  "listPublicProviderReviews" : {
+    "cashAndBookingDisputes" : [ 200 ]
+  },
+  "listQuotes" : {
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200, 404 ]
+  },
+  "login" : {
+    "accountOwnershipVersionAndIdempotency" : [ 200 ],
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200 ],
+    "missingScannerNeverPromotesContent" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ],
+    "privacyOperations" : [ 200 ],
+    "redactedAuditSearch" : [ 200 ],
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 200, 403 ]
+  },
+  "logout" : {
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 204 ]
+  },
+  "me" : {
+    "accountOwnershipVersionAndIdempotency" : [ 401 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyOperations" : [ 401 ],
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 401 ]
+  },
+  "openBookingDispute" : {
+    "cashAndBookingDisputes" : [ 201, 404, 409 ],
+    "privacyHold" : [ 201 ]
+  },
+  "openConversation" : {
+    "participantCommunication" : [ 201, 400, 404 ]
+  },
+  "openJobRequest" : {
+    "bookingCompletionLifecycle" : [ 201 ],
+    "competingCustomers" : [ 201 ],
+    "competingQuotes" : [ 201 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "participantCommunication" : [ 201 ]
+  },
+  "privacyRequests" : {
+    "accountOwnershipVersionAndIdempotency" : [ 200 ],
+    "privacyOperations" : [ 200 ]
+  },
+  "profile" : {
+    "bookingBrowser" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200 ],
+    "competingCustomers" : [ 200 ],
+    "participantCommunication" : [ 200 ]
+  },
+  "providers" : {
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 403 ]
+  },
+  "publishOffering" : {
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200, 404, 409 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ]
+  },
+  "readConversation" : {
+    "participantCommunication" : [ 204, 404 ]
+  },
+  "readNotification" : {
+    "notificationLeaseRecovery" : [ 204, 404 ]
+  },
+  "register" : {
+    "accountOwnershipVersionAndIdempotency" : [ 202 ],
+    "bookingBrowser" : [ 202 ],
+    "bookingClockBoundaries" : [ 202 ],
+    "bookingCompletionLifecycle" : [ 202 ],
+    "cashAndBookingDisputes" : [ 202 ],
+    "cashCommandGuards" : [ 202 ],
+    "cashEventsAndSafeReads" : [ 202 ],
+    "catalogPublicationSearchAndRevocation" : [ 202 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 202 ],
+    "competingCustomers" : [ 202 ],
+    "competingQuotes" : [ 202 ],
+    "deadlinesWithoutWorker" : [ 202 ],
+    "directCalendarRace" : [ 202 ],
+    "mailRetriesPrivatelyThenClearsDeliveryCopy" : [ 202 ],
+    "missingScannerNeverPromotesContent" : [ 202 ],
+    "notificationLeaseRecovery" : [ 202 ],
+    "participantCommunication" : [ 202 ],
+    "privacyHold" : [ 202 ],
+    "privacyOperations" : [ 202 ],
+    "redactedAuditSearch" : [ 202 ],
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 202 ]
+  },
+  "reinstate" : {
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200 ],
+    "competingCustomers" : [ 200 ]
+  },
+  "reject" : {
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 400 ]
+  },
+  "reportBookingCash" : {
+    "bookingCompletionLifecycle" : [ 200, 403, 409 ],
+    "cashAndBookingDisputes" : [ 200, 409 ]
+  },
+  "reportMessage" : {
+    "participantCommunication" : [ 201, 404 ]
+  },
+  "requestBooking" : {
+    "bookingClockBoundaries" : [ 201, 409 ],
+    "bookingCompletionLifecycle" : [ 201, 404 ],
+    "cashAndBookingDisputes" : [ 201 ],
+    "cashCommandGuards" : [ 201 ],
+    "cashEventsAndSafeReads" : [ 201 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "directCalendarRace" : [ 201, 400, 403, 404, 409 ],
+    "notificationLeaseRecovery" : [ 201 ],
+    "participantCommunication" : [ 201 ],
+    "privacyHold" : [ 201 ]
+  },
+  "requestBookingCompletion" : {
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ]
+  },
+  "requestPrivacy" : {
+    "accountOwnershipVersionAndIdempotency" : [ 201, 409 ],
+    "bookingBrowser" : [ 201 ],
+    "privacyHold" : [ 201 ],
+    "privacyOperations" : [ 201 ]
+  },
+  "resendVerification" : {
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 202 ]
+  },
+  "resetPassword" : {
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 204, 400 ]
+  },
+  "resolveAdminDispute" : {
+    "cashAndBookingDisputes" : [ 200, 409 ]
+  },
+  "resolvePrivacyCase" : {
+    "privacyHold" : [ 409 ],
+    "privacyOperations" : [ 200, 404 ]
+  },
+  "restoreAdminReview" : {
+    "cashAndBookingDisputes" : [ 200, 409 ]
+  },
+  "searchOfferings" : {
+    "catalogPublicationSearchAndRevocation" : [ 200, 400 ]
+  },
+  "sendMessage" : {
+    "participantCommunication" : [ 201, 404, 409 ]
+  },
+  "setConversationBlock" : {
+    "participantCommunication" : [ 200 ]
+  },
+  "startAdminDisputeReview" : {
+    "cashAndBookingDisputes" : [ 200 ]
+  },
+  "startBooking" : {
+    "bookingCompletionLifecycle" : [ 200, 403, 409 ],
+    "cashAndBookingDisputes" : [ 200 ]
+  },
+  "submit" : {
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 404, 409 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ]
+  },
+  "submitBookingReview" : {
+    "cashAndBookingDisputes" : [ 201, 400, 403, 404, 409 ]
+  },
+  "submitQuote" : {
+    "bookingCompletionLifecycle" : [ 201 ],
+    "competingCustomers" : [ 201 ],
+    "competingQuotes" : [ 201, 400, 403, 404, 409 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "participantCommunication" : [ 201 ]
+  },
+  "suspend" : {
+    "bookingCompletionLifecycle" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200 ],
+    "competingCustomers" : [ 200 ]
+  },
+  "unpublishOffering" : {
+    "catalogPublicationSearchAndRevocation" : [ 200, 404 ]
+  },
+  "updateProfile" : {
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 409 ]
+  },
+  "upload" : {
+    "bookingBrowser" : [ 201 ],
+    "bookingClockBoundaries" : [ 201 ],
+    "bookingCompletionLifecycle" : [ 201 ],
+    "cashAndBookingDisputes" : [ 201 ],
+    "cashCommandGuards" : [ 201 ],
+    "cashEventsAndSafeReads" : [ 201 ],
+    "catalogPublicationSearchAndRevocation" : [ 201 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 201, 400, 413, 415 ],
+    "competingCustomers" : [ 201 ],
+    "competingQuotes" : [ 201 ],
+    "deadlinesWithoutWorker" : [ 201 ],
+    "directCalendarRace" : [ 201 ],
+    "missingScannerNeverPromotesContent" : [ 201 ],
+    "notificationLeaseRecovery" : [ 201 ],
+    "participantCommunication" : [ 201 ],
+    "privacyHold" : [ 201 ]
+  },
+  "verification" : {
+    "bookingBrowser" : [ 200 ],
+    "bookingClockBoundaries" : [ 200 ],
+    "bookingCompletionLifecycle" : [ 200 ],
+    "cashAndBookingDisputes" : [ 200 ],
+    "cashCommandGuards" : [ 200 ],
+    "cashEventsAndSafeReads" : [ 200 ],
+    "catalogPublicationSearchAndRevocation" : [ 200 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 404 ],
+    "competingCustomers" : [ 200 ],
+    "competingQuotes" : [ 200 ],
+    "deadlinesWithoutWorker" : [ 200 ],
+    "directCalendarRace" : [ 200 ],
+    "notificationLeaseRecovery" : [ 200 ],
+    "participantCommunication" : [ 200 ],
+    "privacyHold" : [ 200 ]
+  },
+  "verifications" : {
+    "bookingBrowser" : [ 403 ],
+    "bookingClockBoundaries" : [ 403 ],
+    "bookingCompletionLifecycle" : [ 403 ],
+    "cashAndBookingDisputes" : [ 403 ],
+    "cashCommandGuards" : [ 403 ],
+    "cashEventsAndSafeReads" : [ 403 ],
+    "catalogPublicationSearchAndRevocation" : [ 403 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 403, 503 ],
+    "competingCustomers" : [ 403 ],
+    "competingQuotes" : [ 403 ],
+    "deadlinesWithoutWorker" : [ 403 ],
+    "directCalendarRace" : [ 403 ],
+    "notificationLeaseRecovery" : [ 403 ],
+    "participantCommunication" : [ 403 ],
+    "privacyHold" : [ 403 ],
+    "privacyOperations" : [ 403 ],
+    "redactedAuditSearch" : [ 403 ]
+  },
+  "verifyChallenge" : {
+    "bookingBrowser" : [ 200, 403 ],
+    "bookingClockBoundaries" : [ 200, 403 ],
+    "bookingCompletionLifecycle" : [ 200, 403 ],
+    "cashAndBookingDisputes" : [ 200, 403 ],
+    "cashCommandGuards" : [ 200, 403 ],
+    "cashEventsAndSafeReads" : [ 200, 403 ],
+    "catalogPublicationSearchAndRevocation" : [ 200, 403 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 200, 403 ],
+    "competingCustomers" : [ 200, 403 ],
+    "competingQuotes" : [ 200, 403 ],
+    "deadlinesWithoutWorker" : [ 200, 403 ],
+    "directCalendarRace" : [ 200, 403 ],
+    "notificationLeaseRecovery" : [ 200, 403 ],
+    "participantCommunication" : [ 200, 403 ],
+    "privacyHold" : [ 200, 403 ],
+    "privacyOperations" : [ 200, 403 ],
+    "redactedAuditSearch" : [ 200, 403 ]
+  },
+  "verifyEmail" : {
+    "accountOwnershipVersionAndIdempotency" : [ 204 ],
+    "bookingBrowser" : [ 204 ],
+    "bookingClockBoundaries" : [ 204 ],
+    "bookingCompletionLifecycle" : [ 204 ],
+    "cashAndBookingDisputes" : [ 204 ],
+    "cashCommandGuards" : [ 204 ],
+    "cashEventsAndSafeReads" : [ 204 ],
+    "catalogPublicationSearchAndRevocation" : [ 204 ],
+    "cleanPrivateEvidenceDecisionsAndSuspension" : [ 204 ],
+    "competingCustomers" : [ 204 ],
+    "competingQuotes" : [ 204 ],
+    "deadlinesWithoutWorker" : [ 204 ],
+    "directCalendarRace" : [ 204 ],
+    "mailRetriesPrivatelyThenClearsDeliveryCopy" : [ 204 ],
+    "missingScannerNeverPromotesContent" : [ 204 ],
+    "notificationLeaseRecovery" : [ 204 ],
+    "participantCommunication" : [ 204 ],
+    "privacyHold" : [ 204 ],
+    "privacyOperations" : [ 204 ],
+    "redactedAuditSearch" : [ 204 ],
+    "upgradeSessionCsrfTokensThrottleAndRevocation" : [ 204, 400 ]
+  },
+  "withdrawQuote" : {
+    "competingQuotes" : [ 200, 404 ]
+  }
+}

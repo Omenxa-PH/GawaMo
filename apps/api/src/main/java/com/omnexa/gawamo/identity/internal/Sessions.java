@@ -115,6 +115,11 @@ class Sessions implements Access {
         return actor;
     }
 
+    public void lockActiveForWork(UUID user) {
+        if (db.queryForList("SELECT id FROM identity.users WHERE id=? AND status='ACTIVE' FOR SHARE",
+                UUID.class,user).isEmpty()) throw conflict();
+    }
+
     public void grantProvider(UUID user) {
         if (!require("CUSTOMER").id().equals(user)) throw forbidden();
         db.update("INSERT INTO identity.user_roles(user_id,role) VALUES (?,'PROVIDER')",user);

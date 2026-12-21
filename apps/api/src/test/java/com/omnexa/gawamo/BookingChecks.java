@@ -46,11 +46,11 @@ final class BookingChecks {
     }
 
     private static String id(JsonNode node) { return node.get("id").asString(); }
-    private static String address(Browser b) throws Exception {
+    static String address(Browser b) throws Exception {
         return id(b.post("/me/addresses",Map.of("label","Home","line1",PRIVATE,"areaId",AREA),201));
     }
 
-    private Browser provider() throws Exception {
+    Browser provider() throws Exception {
         var p=api.new Browser().active();
         p.post("/providers/me/profile",Map.of("publicName","Local provider","bio","Test","areaIds",List.of(AREA)),201);
         String app="/admin/verifications/"+api.submitCatalogApplication(p);
@@ -78,7 +78,7 @@ final class BookingChecks {
         return fields;
     }
 
-    private String offer(Browser p,boolean fixed) throws Exception {
+    String offer(Browser p,boolean fixed) throws Exception {
         String path="/providers/me/offerings";
         String id=id(p.post(path,fields(fixed),201));
         p.post(path+"/"+id+"/publish",V0,200);
@@ -119,9 +119,16 @@ final class BookingChecks {
         }
     }
 
-    private Map<String,Object> direct(String offer,String location,String at) {
+    Map<String,Object> direct(String offer,String location,String at) {
         return new HashMap<>(Map.of("offeringId",offer,"addressId",location,"startAt",at,"notes",NOTE,"offerVersion",1));
     }
+
+    CandidateLoad.User loadUser(Browser buyer,String location,String offering) throws Exception {
+        buyer.bootstrap();
+        return new CandidateLoad.User(buyer,offering,day,api.json.writeValueAsBytes(direct(offering,location,start)));
+    }
+
+    CandidateLoad.User firstLoadUser(String offering) throws Exception { return loadUser(customer,address,offering); }
 
     void cashEvents() throws Exception {
         var provider=provider();
@@ -214,6 +221,21 @@ final class BookingChecks {
         provider.post(BOOKINGS+"/"+booking+"/accept",V0,200);
         CashCommandFixture.verify(api.context,UUID.fromString(booking),UUID.fromString(id(customer.get("/me",200))),
             UUID.fromString(id(provider.get("/me",200))),UUID.fromString(id(outsider.get("/me",200))));
+    }
+
+    void privacyHold() throws Exception {
+        var provider=provider();
+        String path=BOOKINGS+"/"+id(customer.post(BOOKINGS,direct(offer(provider,true),address,start),201));
+        provider.post(path+"/accept",V0,200);
+        customer.post(path+"/disputes",Map.of("reason","Scheduling","details","Synthetic hold"),201);
+        var privacy=api.admin("ADMIN_PRIVACY");
+        for (var participant:List.of(customer,provider)) {
+            String request="/admin/privacy-requests/"+id(participant.post("/me/privacy-requests",Map.of("kind","DEACTIVATION"),201));
+            privacy.post(request+"/claim",V0,200);
+            privacy.post(request+"/resolve",Map.of("expectedVersion",1,"outcome","DEACTIVATED","reason","Review"),409);
+            assertThat(privacy.get(request,200).at("/request/status").asString()).isEqualTo("IN_REVIEW");
+            assertThat(participant.get(path,200).get("holdFlag").asBoolean()).isTrue();
+        }
     }
 
     void disputes() throws Exception {
@@ -361,6 +383,9 @@ final class BookingChecks {
         customer.write("POST","/conversations",scope,null,400);
         String thread=id(customer.post("/conversations",scope,201));
         assertThat(id(provider.post("/conversations",scope,201))).isEqualTo(thread);
+        assertThat(id(customer.get("/conversations",200).at("/items/0"))).isEqualTo(thread);
+        assertThat(id(provider.get("/conversations",200).at("/items/0"))).isEqualTo(thread);
+        assertThat(outsider.get("/conversations",200).get("items").size()).isZero();
         String path="/conversations/"+thread;
         outsider.get(path,404);
         outsider.get(path+"/messages",404);
@@ -393,6 +418,8 @@ final class BookingChecks {
         customer.post(path+"/reports",report,404);
         outsider.post(path+"/reports",report,404);
         String reportId=id(provider.post(path+"/reports",report,201));
+        var reports=ops.get("/admin/message-reports",200);
+        assertThat(reports.get("items").toString()).contains(reportId).doesNotContain("First coordination note","Synthetic safety concern");
         support.get("/admin/message-reports/"+reportId,404);
         ops.write("PUT","/admin/message-reports/"+reportId+"/assignment",Map.of("assigneeId",id(support.get("/me",200))),null,204);
         ops.get("/admin/message-reports/"+reportId,403);
@@ -529,13 +556,18 @@ final class BookingChecks {
         offer(alternative,false);
         String alternateFixed=offer(alternative,true);
         String alternateProfile=id(alternative.get("/providers/me/profile",200));
+        var operator=api.admin("ADMIN_PRIVACY");
+        String request=id(customer.post("/me/privacy-requests",Map.of("kind","ACCESS","description","Synthetic access request"),201));
         Browser support;
         api.time().at(Instant.parse(start));
         try { support=api.admin("ADMIN_SUPPORT"); }
         finally { api.time().reset(); }
-        var input=api.json.writeValueAsBytes(Map.of("customer",customer.email,"provider",provider.email,
+        var fixture=new HashMap<String,Object>(Map.of("customer",customer.email,"provider",provider.email,
             "alternative",alternative.email,"password",password,"fixed",fixed,"category",category,"day",day.toString(),
             "supportSession",support.cookie,"alternateFixed",alternateFixed,"alternateProfile",alternateProfile));
+        fixture.put("privacy",Map.of("request",request,"session",operator.cookie));
+        fixture.put("auditor",api.admin("ADMIN_AUDITOR").cookie);
+        var input=api.json.writeValueAsBytes(fixture);
         var launcher=new ProcessBuilder("node","tests/booking.mjs").directory(new java.io.File("../web")).redirectErrorStream(true);
         launcher.environment().put("BOOKING_WEB_ORIGIN",IdentityIT.ORIGIN);
         var process=launcher.start();
@@ -555,6 +587,8 @@ final class BookingChecks {
             }).toList());
             assertThat(process.waitFor(2,TimeUnit.MINUTES)).isTrue();
             assertThat(process.exitValue()).as(String.join("%n",logs.get(5,TimeUnit.SECONDS))).isZero();
+                assertThat(db.queryForObject("SELECT outcome FROM identity.privacy_requests WHERE id=? AND status='RESOLVED'",
+                    String.class,UUID.fromString(request))).isEqualTo("HANDOFF");
         } finally {
             delivery.shutdownNow();
             assertThat(delivery.awaitTermination(5,TimeUnit.SECONDS)).isTrue();

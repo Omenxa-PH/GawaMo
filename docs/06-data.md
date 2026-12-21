@@ -14,7 +14,7 @@ This document is the canonical schema design; P01 establishes Flyway, later phas
 | identity.mfa_challenges | session_id, expires_at, consumed_at? | unique outstanding challenge per session |
 | identity.rate_limits | bucket, hits, expires_at | unique hashed scope and subject, atomic counters with expiry |
 | identity.addresses | user_id, area_id, label, line1, line2?, postal_code?, latitude?, longitude? | index user; exact address private; coords optional paired/range-checked, not required MVP |
-| identity.privacy_requests | user_id, kind (ACCESS/CORRECTION/DELETION/DEACTIVATION), description?, status (OPEN/IN_REVIEW/RESOLVED), resolved_at? | user/status idx; instructions/retention review |
+| identity.privacy_requests | user_id, kind (ACCESS/CORRECTION/DELETION/DEACTIVATION), description?, status (OPEN/IN_REVIEW/RESOLVED), assignee_user_id?, outcome?, resolution_reason?, resolved_at? | V11: owner, queue and assignment indexes; no self-assignment, kind-specific outcome, reason and time on resolution only. booking.deactivation_blocks projects user IDs with work, holds or uncleared cash. |
 | providers.areas | slug, label, municipality, province, active | unique slug; initial approved area seed only, no fake provider |
 | providers.profiles | user_id, public_name, slug, bio, status (DRAFT/PENDING/APPROVED/REJECTED/SUSPENDED), approved_at?, profile_asset_id? | unique user/slug; status idx |
 | providers.applications | provider_id, status (DRAFT/SUBMITTED/APPROVED/REJECTED), submitted_at?, reviewer_user_id?, reason?, decided_at? | one active draft/submitted per provider partial unique; history preserved |
@@ -44,7 +44,8 @@ This document is the canonical schema design; P01 establishes Flyway, later phas
 | payments.cash_history | booking_id,version,status,actor_user_id?,occurred_at | append-only; primary key (booking_id,version); runtime cannot update or delete history |
 | trust.reviews | booking_id,customer_user_id,provider_id,rating,comment?,visibility (VISIBLE/HIDDEN),moderation_reason?,version,created_at | V10: unique booking, check 1..5; visible provider pagination index; runtime can update only visibility, reason and version |
 | trust.disputes | booking_id,opened_by,reason (1–500),details (1–2000),status (OPEN/IN_REVIEW/RESOLVED),assignee_user_id?,resolution? (1–500),resolved_at?,version | V9: partial unique booking for active dispute; indexed by booking or status with created_at,id; runtime cannot delete cases |
-| operations.audit_log | actor_user_id?,action,target_type,target_id,reason?,request_id,metadata_redacted,occurred_at | append only; index(target_type,target_id,occurred_at); restrict access |
+| operations.audit_log | actor_user_id?,action,target_type,target_id,reason?,request_id,metadata_redacted,occurred_at | Append only, runtime INSERT only. V12 indexes newest events by occurred_at/id, with optional action or target_id prefix. |
+| operations.audit_search | V12 view: id,occurred_at,action,target_type,target_id | Runtime SELECT only. Target UUID is filter-only. No actor, request ID, reason or metadata. See ADR-025. |
 | operations.idempotency_keys | actor_user_id,route_scope,key_hash,request_hash,response_code?,response_reference?,expires_at | unique(actor,route_scope,key_hash); payload hash; expiry idx; no PII response blob |
 | payments.payment_attempts (P11) | booking_id,psp,external_id?,amount_centavos,currency,status,idempotency_key_hash | unique(psp,external_id), unique idempotency; partial unique active attempt per booking |
 | payments.webhook_inbox (P11) | psp,external_event_id,received_at,body_digest,event_type,status,attempts,next_attempt_at,encrypted_payload_ref? | unique(psp,external_event_id); bounded retention |
