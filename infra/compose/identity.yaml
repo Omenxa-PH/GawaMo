@@ -1,7 +1,7 @@
 name: gawamo-identity
 services:
   objects:
-    image: gawamo-objects@sha256:aa2c2d9a632621353cc7334a5249f4117de61e2827e6858f1e78ade62585fea6
+    image: gawamo-objects@sha256:2893d52a8f39b3a7197f4191fcb30189a9faa00ecde382531c7f5476b3452503
     platform: linux/amd64
     pull_policy: never
     environment:
@@ -16,7 +16,7 @@ services:
     volumes:
       - rustfs-data:/data
   scanner:
-    image: gawamo-scanner@sha256:fdc4efa33e27d2c3d9b22c6306f02f40e8308a254f6ecdcdbaacf24460d7faa2
+    image: gawamo-scanner@sha256:64a0a4c9581b70e75c1d9f38ae8f603a5e37955e48f5a96345cebda74262eb4b
     platform: linux/amd64
     pull_policy: never
     environment:

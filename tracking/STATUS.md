@@ -33,7 +33,7 @@ The [primary-source log](../docs/13-references.md#p00-verification-log--2026-12-
 |---|---|---|
 | API | Corretto JDK 21.0.13.1.2, Spring Boot 4.2.1, Maven 3.10.3, Wrapper 3.3.4, managed JUnit Jupiter 6.1.3 | Used the exact approved Corretto patch in an isolated tools directory. Wrapper and backend tests passed. |
 | Web | Node 26.15.1 LTS, pnpm 12.30.1, Next.js 16.5.3, React and React DOM 19.3.1, strict TypeScript 6.0.3 | Frozen install, lint, typecheck, tests and production build passed. The isolated generator workspace pins TypeScript 5.9.3 for its ^5.x peer. |
-| Data | PostgreSQL 18.7, PostGIS 3.7.0, `btree_gist` | `gawamo-postgis@sha256:e698e59352b8584076261a0135097698017804e1eecca951a0b51c8a41fa6086`. [P04 image verification](#p04-hosted-verification) covers the updated build. |
+| Data | PostgreSQL 18.7, PostGIS 3.7.0, `btree_gist` | `gawamo-postgis@sha256:a8394ae2ce4763188c8783d61c6d6c6962b3a9a1b2f4449c476d8fc831321d90`. [P04 image verification](#p04-hosted-verification) covers the updated build. |
 | Supporting services | Local mail catcher and private object store deferred until needed | Verify and pin required images in the phase that introduces them. |
 
 ## P04 hosted verification
@@ -53,7 +53,15 @@ The [primary-source log](../docs/13-references.md#p00-verification-log--2026-12-
 | Two corrected no-cache exports, `python3 check-archive.py`, `docker compose config --quiet`, `pnpm db:build`, `pnpm scan:image` | PASS 0 each. Repeated digest `e698e593…`. All 14 filesystem layers match the approved local image. Only build history changed in the config. No high or critical findings. |
 | `actionlint .github/workflows/foundation.yml`, `pnpm contract:check`, `pnpm scan:identity`, `pnpm scan`, `pnpm api:verify`, `SMOKE_WEB_PORT=3173 pnpm smoke`, `pnpm db:stop` | PASS 0 each. One contract test, 12 unit and architecture tests, 13 PostgreSQL integration tests, zero failures or skips. Isolated project `gawamo-p04-ci-check` stopped. Local logs in `/private/tmp/gawamo-p04-public.3s2xEoJK` include `checks.txt`, `archive-check.log`, `api-verify.log`, `smoke.log` and `scan-image.log`. |
 
-The [ADR-004 correction](../docs/02-decisions.md#p01-implementation-record) changes the Dockerfile, Compose pin and failure diagnostics. No API, migration or package versions changed. Verify the follow-up on the hosted runner before requesting phase approval.
+**Cross-platform verification.** The [first correction](https://github.com/Omenxa-PH/GawaMo/actions/runs/50757703388) at public `989abfc` (local `9fece4a`) still failed `pnpm db:build` with exit 1. Native amd64 exported `a8394ae2…`. Two local layers included Rosetta cache directories. Omitting those cache entries from the comparison reproduced the native layer IDs. All three Dockerfiles now keep build caches on temporary mounts. ClamAV also needed the BusyBox date correction. The [ADR-004 correction](../docs/02-decisions.md#p01-implementation-record) retains a single strict digest for each image. No API, migration or package versions changed.
+
+| Check | Local result and proof in the same log directory |
+|---|---|
+| Two `docker buildx build --no-cache` exports per service, `python3 final-compare.py` | PASS 0 each. Six clean exports. Each pair matched. All 14 PostGIS layers and the manifest matched the native runner. Runtime config stayed unchanged. See `final-compare.log` and `{postgis,objects,scanner}-clean{1,2}.log`. |
+| `pnpm db:build`, `pnpm identity:build`, `pnpm scan:image`, `pnpm scan:identity` | PASS 0 each. All three pins matched. Zero high or critical findings. See `final-{db-build,identity-build,scan-db,scan-identity}.log`. |
+| `pnpm api:verify`, `SMOKE_WEB_PORT=3173 pnpm smoke`, `pnpm db:stop` | PASS 0 each. 12 unit and architecture tests, 13 real integration tests, no skips or failures, packaged smoke passed. See `final-{api-verify,smoke,db-stop}.log`. |
+| `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` | PASS 0 each. Six web tests and production build. See `web-{lint,typecheck,tests,build}.log`. |
+| Isolated `infra/scripts/build-db.sh` against the original mismatched pin | Expected rejection, exit 1. The assertion of that rejection exited 0. See `digest-negative.log`. |
 
 ## P04 catalog handoff
 

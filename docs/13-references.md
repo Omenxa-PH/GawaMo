@@ -36,6 +36,8 @@ Checked on 2026-12-21 for the P04 hosted build.
 
 - [Alpine 3.24 BusyBox post-upgrade script](https://raw.githubusercontent.com/alpinelinux/aports/3.24-stable/main/busybox/busybox.post-upgrade) creates the non-login `klogd` account. The pinned upgrade from 1.37.0-r31 to 1.37.0-r35 wrote the build day into the third field of its shadow entry. Compared local image exports from two UTC dates.
 - [BuildKit 0.27.1 reproducibility guide](https://raw.githubusercontent.com/moby/buildkit/v0.27.1/docs/build-repro.md) describes `SOURCE_DATE_EPOCH` and exporter timestamp rewriting. File contents need separate handling. The [database build](../infra/scripts/build-db.sh) supplies epoch `1797724800`, which gives day `20807` for that entry.
+- [Alpine 3.25 BusyBox post-upgrade script](https://raw.githubusercontent.com/alpinelinux/aports/3.25-stable/main/busybox/busybox.post-upgrade) adds the same account in the scanner build with BusyBox 1.38.0-r13. The [identity build](../infra/scripts/build-identity.sh) uses the same epoch.
+- [BuildKit 0.27.1 temporary mounts](https://github.com/moby/buildkit/blob/v0.27.1/frontend/dockerfile/docs/reference.md#run---mounttypetmpfs) keep the build command's cache writes out of exported layers. Compared two clean exports of each local image and the native PostGIS layer IDs from the [hosted check](https://github.com/Omenxa-PH/GawaMo/actions/runs/50757703388).
 
 ## P00 verification log · 2026-12-20
 
