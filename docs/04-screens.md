@@ -8,8 +8,8 @@ P03 loads private data only after a same-origin session check. Staff see the aut
 |---|---|---|---|
 | / | public | Location picker, service search, actual service categories/profiles | Pilot area only; no fabricated recommendations |
 | /services | public | Search/filter by city/category/price mode; cursor-based list of offerings | Empty area/change filters; retry |
-| /services/[offeringId] | public | Offering photo/category, price/duration, provider profile, service area; booking actions begin in P05 | Unpublished 404; unavailable schedule |
-| /professionals/[providerId] | public | Verification explanation, published offerings, empty review summary until P08 | Not approved/suspended 404 |
+| /services/[offeringId] | public | Offering photo/category, price/duration, provider profile, service area; request a fixed slot or request quotes | Unpublished 404; unavailable schedule |
+| /professionals/[providerId] | public | Verification explanation, published offerings, paged verified reviews and visible rating summary | Empty or retry state; not approved/suspended 404 |
 | /login | public | Email/password, reset/new registration links | Generic failures, rate limits |
 | /register | public | Name/email/password, terms/version and privacy notice | Verification required, resend |
 | /verify-email | public | Token verification flow | expired/invalid/resend |
@@ -18,7 +18,7 @@ P03 loads private data only after a same-origin session check. Staff see the aut
 | /account/addresses | customer | Saved service addresses; add/edit/delete | Exact address private |
 | /book/[offeringId] | customer | Date, available start/time, address, notes, snapshot and confirm | 409 reselect, duplicate prevention |
 | /bookings | customer | Pending/upcoming/past list | empty explore link |
-| /bookings/[bookingId] | customer | State/timeline, party, confirmed address, cash status, chat, cancellation, completion, review/dispute | allowed buttons from backend status/capability; no status edits |
+| /bookings/[bookingId] | customer | State/timeline, party, confirmed address, cash status, chat, cancellation, completion, review/dispute | server `allowedActions`; review offer disappears after submission |
 | /requests/new | customer | Category, area, desired window, description, select address | quote request with privacy note |
 | /requests | customer | My posted requests and quote counts | expiry/close |
 | /requests/[requestId] | customer | Request detail, comparison of eligible quotes, accept/close | stale quote/slot conflict |
@@ -40,8 +40,10 @@ P03 loads private data only after a same-origin session check. Staff see the aut
 | /admin/providers | admin ops | Provider status, detail via /admin/providers/[providerId], suspend/reinstate | audited reason |
 | /admin/disputes | admin support | Queue/detail /admin/disputes/[disputeId], status/reason/resolution | no arbitrary payment edits |
 | /admin/reviews | admin support | Moderate/hide/restore reviews with reason | audit |
-| /admin/audit | authorized admin | Search redacted records by action/time/target | no exports by default |
-| /privacy, /terms, /help | public | Policy reviewed by owner; support channels and safety notice | placeholders in local only, launch gate real |
+| /admin/privacy-requests | admin privacy | Open and assigned metadata; claim then review at /admin/privacy-requests/[id] | local/test, MFA, no self-cases; confirm requester verification and preservation, explicit disablement confirmation |
+| /admin/audit | MFA ADMIN_AUDITOR | Search by exact action, target UUID and Manila time range; newest events with ID, time, action and target type | Empty, retry, clear and pagination; no actor, target ID in results, reason, metadata or export |
+| /help | public | Links to participant bookings and disputes; emergency-service notice | Published support channels and hours remain launch gated |
+| /privacy, /terms | public | Policy reviewed by owner | Launch gated |
 | /404 and global error | all | clear recovery links, request id when present | no stack trace |
 
 ## Design-to-API mapping
@@ -50,9 +52,12 @@ All forms bind API DTOs from docs/08-api.md. Generated TS types and a centralize
 - Public experience: browsing without account, auth when action needs it, manual area selection. Responsive results should show the total price for fixed offering as snapshot before submission (no hidden fee).
 - Quote request detail: only customer sees all quotes; a provider sees own quote and coarse request if currently eligible.
 - Customer cash acknowledgement follows provider report; if incorrect show dispute option. Cash status not presented as platform payment received.
+- P07 shows a read-only cash record on both booking detail views. Due shows the agreed PHP amount and “Pay provider directly.” A void record states that no cash is due; a cancellation without prior confirmation shows no record. Pending reconciliation offers a retry. Report, acknowledge and dispute controls wait for P08.
 - Booking details consume server `allowedActions` list computed per actor. API still enforces all guards.
 - Review surface: only after completion, one review per booking, moderation states never expose private admin notes.
 - Notifications link only to authorized internal resource; access can be revoked after notification delivery.
+- P06 conversations show participant history, unread state, older messages, and a labelled text composer. Pending sends show queued feedback; a failed send can retry the same message or return to editing. Read-only threads keep history and omit the composer. Quote-origin bookings link to the previous discussion.
+- The inbox has an unread filter and mark-as-read control. Preview labels contain no address or chat text. Booking and quote notices open the recipient's customer or provider view. Conversations and inbox poll only while visible, back off after errors, and stop on lost access; no WebSocket is enabled.
 - P02 and P09 screenshot checklist: public home/search/mobile, provider detail, auth form errors, both booking form states, quote comparison, provider queue/calendar, messaging, admin queue/detail; verify 360/390/768/1024/1440 widths.
 
 ## User feedback standard

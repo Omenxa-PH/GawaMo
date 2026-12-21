@@ -8,6 +8,7 @@ import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -25,7 +26,7 @@ class Problems {
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            MultipartException.class, MissingServletRequestParameterException.class, DataAccessException.class})
+            MultipartException.class, MissingServletRequestParameterException.class, MissingRequestHeaderException.class, DataAccessException.class})
     ResponseEntity<ApiProblem> translate(Exception e, HttpServletRequest request) {
         return failure(switch (e) {
             case MaxUploadSizeExceededException ignored -> new Failure(413, "FILE_TOO_LARGE");

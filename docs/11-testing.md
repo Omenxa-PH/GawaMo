@@ -20,7 +20,7 @@ Use pinned compatible versions confirmed in P00/P01. Backend: Spring Boot-manage
 | T06 | R05,R06,R07 | Concurrent two customers same provider interval: one confirmed, one 409, DB exclusion verified; adjacent intervals allowed. |
 | T07 | R06 | Two providers quote one customer job; simultaneous accept exactly one request BOOKED, single booking, others REJECTED. |
 | T08 | R05,R06,R07 | Pending/quote/request expiry defaults 24h/24h/72h, capped by the applicable start or window end. Expired commands blocked with worker paused; wrong provider, own job and invalid transitions denied. |
-| T09 | R07 | Customer cancel pending/confirmed before start; reservation released; history/outbox once. In-progress cancellation rejected and dispute available. |
+| T09 | R07 | Customer cancels pending or confirmed before start, either participant cancels confirmed before work begins even after the scheduled start, no penalty, no hold allowed, reservation released; history/outbox once. In-progress cancellation rejected and dispute available. |
 | T10 | R08 | Request/booking chat only permitted participants; pagination polling, duplicate client message ID, unread mark, closed readonly. |
 | T11 | R08,R14 | Outbox transient failure/retry and dead letter, duplicated event yields no duplicate notification, worker recovery and redacted log. |
 | T12 | R07,R09,R10 | CONFIRMED→IN_PROGRESS→COMPLETION_REQUESTED→COMPLETED; provider exact cash report, customer acknowledge after completion; no platform balance. |
@@ -42,6 +42,39 @@ Use pinned compatible versions confirmed in P00/P01. Backend: Spring Boot-manage
 ## P03 verification scope
 
 T02/T03/T16/T17 use synthetic identities and in-memory images, an isolated V1 upgrade plus a fresh database, real ClamAV and RustFS containers, and encrypted factors with real TOTP verification. [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) compares exercised JSON request and response shapes with the checked-in OpenAPI. Negative tests include missing MFA after elevation, reused factors, expired evidence, unauthorized files, a harmless EICAR test marker, scanner outage, duplicate commands and disabled sessions. A private temporary mailbox exercises failed delivery, retry, removal of the encrypted copy and the production fake-mail prohibition. The browser journey checks rendered forms, role navigation, no-store shell responses and link fragment removal. P09 still needs staff privacy processing, retention dry runs and operational recovery tests. Real provider eligibility is untested and disabled.
+
+## P05 verification scope
+
+[BookingChecks](../apps/api/src/test/java/com/omnexa/gawamo/BookingChecks.java) runs inside IdentityIT with real HTTP, separate synthetic sessions, PostgreSQL and a controllable application clock. The scheduled expiry worker is paused in this suite. Direct confirmation, two competing offers on one job and two customers accepting different quotes for one slot use synchronized requests. Verify one success and one conflict, adjacent intervals, the actual exclusion SQLSTATE, no losing side effects and authorized retries. Test fresh and upgraded V5 databases.
+
+Run the [booking browser command](../README.md#try-local-booking) separately from the default ephemeral-port API run. The opt-in scenario uses the production Next build, real Spring handlers and new synthetic users. It checks login return, direct request, provider queue and confirmation, redaction, a blocked calendar change, cancellation, editing the released slot, competing quotes, acceptance and rejection. The browser runs in UTC while the UI uses Manila time. The scope stops before starting work; no payment, communication, dispute or completion assertions are implied.
+
+## P06 verification scope
+
+T10/T16: `IdentityIT.participantCommunication` covers both scopes, outsider denials, same-ID retry, mismatch rejection, history and poll ordering, monotonic reads, report/assignment boundaries, audited evidence and read-only history. T11: `IdentityIT.notificationLeaseRecovery` checks event-time ordering despite reversed delivery, redacted notices, retry and dead-letter, expired lease reclamation, replay after mail capture and concurrent claim deduplication. Fresh and V5-to-V6 migration use real PostgreSQL.
+
+`IdentityIT.bookingBrowser` runs the [packaged journey](../apps/web/tests/booking.mjs) with an actual API and outbox worker. It drops a response after the send commits, retries with the same IDs and verifies one message after reload. It checks read-only history, private message preview, customer booking and provider booking/quote destinations, and axe/overflow at mobile and desktop widths. The design suite checks that the new private route shells do not serve preview content.
+
+## P07 verification scope
+
+`IdentityIT.cashEventsAndSafeReads` (T13/T16/T26 foundation) covers missing records with no GET writes, participant access, duplicate and concurrent replay, durable event acknowledgement, and cancellations before and after confirmation including reversed event order. `IdentityIT.cashCommandGuards` exercises locks, actors, booking status and hold, exact price, versions and rollback of the case/hold handoff with real PostgreSQL and test-only completion states. `FoundationIT.validatesFreshMigrationAndRepeatRun` and the packaged smoke check require V7.
+
+`IdentityIT.bookingBrowser` checks the real pending response with the test worker paused, releases the worker, retries from the provider screen, verifies due on both participant screens, and verifies void after cancellation. Cash states are read-only and use axe and overflow checks at mobile and desktop widths. The full completion, acknowledgement and dispute workflows remain P08 checks.
+
+## P08 verification scope
+
+- `IdentityIT.bookingCompletionLifecycle` completes a confirmed direct job after provider suspension; the pending job can no longer be accepted and public discovery and new requests are blocked. The same test completes a quoted job, and `competingCustomers` rejects acceptance of a suspended provider's existing quote.
+- `IdentityIT.cashAndBookingDisputes` checks participants and support MFA, mismatch, preserved disputed cash, holds, one review per completed booking including pending cash, anonymous public reads, and audited hide/restore. Two visible reviews prove that both count and average reflect moderation.
+- `IdentityIT.bookingBrowser` runs direct and quoted completion, cash acknowledgment and disputes, the customer review form, public rating and support moderation in separate sessions, and Help navigation. Playwright checks axe and overflow and captures mobile and desktop states. See the [P08 handoff](../tracking/STATUS.md#p08-phase-handoff) for exact evidence.
+
+## P09 verification scope
+
+- T16/T17: [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) compares live mappings with OpenAPI, exercises all four privacy request kinds, blocked deactivation and `redactedAuditSearch` (role, MFA, projection, bounds, paging and read audit). `retentionDryRun` uses [ADR-024](02-decisions.md#p09-candidate-decisions) boundaries and a read-only isolated inventory. Never point these tests at a real database.
+- [IdentityContract](../apps/api/src/test/java/com/omnexa/gawamo/IdentityContract.java) checks exercised JSON shapes and reports asserted statuses by operation ID and scenario in `apps/api/target/contract-assertions.json`. Preserve the full verification result before any focused run overwrites it. A 2xx proves an exercised success path, not denial for every other role or object. A status alone does not identify which guard ran.
+- T18/T19: set `BOOKING_OUTPUT` to a private directory and use the packaged booking browser command. [The journey](../apps/web/tests/booking.mjs) checks privacy resolution and auditor filtering at five widths, keyboard interactions, a minimal customer receipt, offline draft recovery, cache state and a cold 390px mobile LCP sample. Run `test:identity` separately.
+- Run `DESIGN_NATIVE_ZOOM=1 pnpm --filter @gawamo/web test:design` with installed Google Chrome and a private `DESIGN_OUTPUT` directory. [The design suite](../apps/web/tests/design.mjs) uses a disposable profile for actual 200% page zoom and records viewport, pixel ratio, zoom and captures alongside the standard-width checks. This covers the design scenarios, not every authenticated screen. Human screen-reader, zoom usability and visual review are separate checks.
+- T20: [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java) verifies fresh V12 and repeat migration; `upgradeSessionCsrfTokensThrottleAndRevocation` verifies upgrade through V11 to V12. Test-only scheduled workers must stop with the foundation context.
+- T21: on a fresh isolated Testcontainers database, run `apps/api/mvnw -f apps/api/pom.xml -ntp -Dcandidate.load=true '-Dit.test=IdentityIT#candidateLoad' -Dserver.address=127.0.0.1 verify`. [CandidateLoad](../apps/api/src/test/java/com/omnexa/gawamo/CandidateLoad.java) batches fixture setup under existing limits, then measures the approved 100-user profile. Preserve `apps/api/target/candidate-load.json` before any clean. Use the steady window for nearest-rank p95 and errors; compare all successful creates including ramp with persisted pending rows. This does not exercise a staging edge or workers. P10 repeats T21 on authorized staging and runs T22.
 
 ## Regression command manifest
 

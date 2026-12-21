@@ -13,7 +13,7 @@ body {
   overflow-wrap: anywhere;
 }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
-h1, h2, h3 { line-height: 1.25; letter-spacing: -.035em; text-wrap: balance; }
+h1, h2, h3 { line-height: 1.25; letter-spacing: 0; text-wrap: balance; }
 h1 { font-size: var(--page); }
 h2 { font-size: var(--section); }
 h3 { font-size: var(--title); }
@@ -42,12 +42,13 @@ svg { flex: none; }
 .bar, summary { justify-content: space-between; }
 .bar { min-height: 68px; flex-wrap: wrap; padding-block: var(--s3); }
 .masthead, .questions { background: var(--surface); border-block-end: 1px solid var(--border); }
-.brand { color: var(--brand); font-size: 1.375rem; font-weight: 800; letter-spacing: -.055em; }
+.home-link { text-decoration: none; }
+.brand { color: var(--brand); font-size: 1.375rem; font-weight: 800; }
 .brand::before { content: ""; width: 32px; height: 32px; background: url("/mark.svg") center/contain no-repeat; }
 .area, .eyebrow { color: var(--brand); font-size: var(--small); font-weight: 650; }
 .hero, .split, .recovery { display: grid; gap: var(--s5); padding-block: var(--s6); }
 .intro, .recovery { display: grid; justify-items: start; gap: var(--s4); }
-.intro h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; color: var(--brand); }
+.intro h1 { font-size: var(--page); line-height: 1.15; color: var(--brand); }
 .intro p { max-width: 39ch; }
 .intro .button { margin-top: var(--s2); }
 .hero-photo { width: 100%; height: auto; aspect-ratio: 1.72; object-fit: cover; border-radius: var(--feature); }

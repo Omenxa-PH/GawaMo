@@ -22,6 +22,35 @@ The owner approved the P00 baseline on 2026-12-20. The [approval record](../trac
 | ADR-016 | APPROVED | Use Spring Boot 4.2.1 managed JUnit Jupiter 6.1.3 for the backend suite | Aligns the test stack with the Boot BOM and retains the [test layers and thresholds](11-testing.md#tools-and-test-layers). |
 | ADR-017 | APPROVED | [Local identity, verification and privacy scope](#p03-identity-decisions) | Exercise R02, R03 and R12 without real documents, trade credentials or external delivery. |
 | ADR-018 | APPROVED | [Local synthetic catalog, price cap, draft deletion and photo consent](#p04-catalog-decisions) | Exercise R01 and the catalog portion of R04 with the same synthetic-only approval scope. |
+| ADR-019 | APPROVED | [Scheduling, quotes and cancellation](#p05-booking-decisions) | One provider calendar and an explicit customer choice for quote acceptance. |
+| ADR-020 | APPROVED | [Scoped messaging safety and notifications](#p06-communication-decisions) | Participant-only chat and minimal transactional notices, local mail only. |
+| ADR-021 | APPROVED | [Cash mismatch and booking holds](#p08-cash-dispute-decision) | A mismatch does not create report evidence or change cash status. |
+
+## P08 cash dispute decision
+
+**ADR-021 · R09, R11 · 2026-12-21.** The owner approved the rule, not phase acceptance. An incorrect amount returns `CASH_AMOUNT_MISMATCH` without a cash write. Before an accepted report, either participant may open a booking dispute and hold while cash remains `CASH_DUE`. An explicit cash dispute after a valid report atomically opens the case, holds the booking and sets `CASH_DISPUTED`. Support resolution clears the hold and records the outcome without changing booking or cash status. No refund or payment correction is authorized.
+
+## P08 review moderation privacy
+
+**ADR-022 · R10, R11 · 2026-12-21.** The owner approved the support-only scope. Only MFA-verified `ADMIN_SUPPORT` receives review visibility, moderation reason and version through the scoped moderation endpoints. Review owners and other participants receive no moderation metadata. Public reviews and ratings use visible reviews only. This aligns the API guide with the screen rules and existing contract; it does not change access or authorize publication.
+
+## P06 communication decisions
+
+**ADR-020 · R08, R14 · 2026-12-21.** The owner approved the P06 safety and notification policies before implementation. This is not phase acceptance.
+
+- Participants report a selected incoming message and a reason. Only the assigned, MFA-elevated support agent can read that single message; assignment and evidence access are audited. Operations can assign a report but do not get its message content. No general transcript access.
+- Either party can block the other, and only the party who set a block can remove it. Any block stops new messages in both directions across their shared conversations without hiding history or affecting booking commands. Historical quote and booking conversations remain readable within participant scope.
+- In-app notices go to the relevant parties only: booking requested to provider; confirmed, cancelled and expired to both; declined to customer; quote submitted or withdrawn to customer, accepted or rejected to provider, expired to both; request closed or expired to its owner; application submitted or decided to applicant; message sent to the unblocked non-sender. Job request opened does not broadcast to providers. Use event-time ordering in the inbox.
+- The local private mail catcher accepts only booking confirmed/cancelled and provider-decision notices from this new consumer. Use fixed subject/body text and authenticated internal links; no address, note, quote scope or message text. Existing identity token mail is unchanged in scope. No marketing, real mail transport or WebSocket. A message accepted by the API is sent to the conversation, not proof it was read or that mail was delivered.
+
+## P05 booking decisions
+
+**ADR-019 · R04–R07 · 2026-12-21.** The owner approved the P05 policy and contract extension before implementation. This resolves the late-start case in ADR-013 and the quote ceiling in ADR-018. Phase acceptance remains separate.
+
+- Use 30-minute starts in Asia/Manila and same-day durations in 15-minute increments. Quotes are 1–10,000,000 centavos (₱100,000 maximum).
+- Either participant can cancel an unheld confirmed booking with a reason until work actually starts, including after its scheduled start. No automatic penalty or no-show ruling.
+- Lists omit booking addresses and notes. Providers see these only after confirmation while authorized. Return server-computed actions for bookings, job requests and quotes.
+- Record append-only transitions. Add ID-only JobRequestExpired, QuoteExpired and QuoteRejected events to the [domain contract](07-domain.md#event-contract-internal-durable-outbox).
 
 ## P01 implementation record
 
@@ -50,6 +79,15 @@ The implementation uses the module-schema option in [the data model](06-data.md)
 - A fixed offering has a maximum price of 10,000,000 PHP centavos. A quote-mode offering has no fixed price. The eventual quote amount ceiling belongs to P05.
 - Providers may delete their own never-published drafts using an expected version. An offering that has been published can be unpublished and retained. Category deactivation preserves references.
 - An owner explicitly consents to publication of each image. The server may serve the scanned, resized, metadata-stripped copy through an eligible public profile or offering. Private originals and verification evidence remain private. Owners may withdraw consent.
+
+## P09 candidate decisions
+
+Owner selections on 2026-12-21 authorize implementation and testing only, not phase acceptance, legal approval, deployment or use of real records.
+
+- **ADR-023 (R12):** approved synthetic operator contract. Separately provisioned `ADMIN_PRIVACY` with MFA, not a general support grant. Metadata queue, atomic claim, assigned detail and reviewed resolution per [API](08-api.md#privacy-operations-p09). No self-cases. Audit reads and transitions. Verify the requester and record a secure manual handoff for access/correction, preservation or refusal. Only reviewed deactivation may disable a nonstaff account, with session revocation and no outstanding work, money or holds. No general export, automatic erasure or deletion. Forward migration, types and tests required.
+- **ADR-024 (R12):** synthetic, count-only dry run. Strictly older than 24 hours for pending uploads, 30 days since rejection for unneeded rejected verification, 30 days for timestamped log and backup inventories. Linked/held evidence and business, audit and trust histories excluded. Unknown eligibility is blocked. Never mutate data. Real retention, secure delivery, exceptions and restore replay require separate owner/legal approval.
+- **ADR-025 (R11/R12, 2026-12-21):** owner approved [read-only audit search](08-api.md#redacted-audit-search) for the P09 candidate. MFA `ADMIN_AUDITOR` only. Filter by exact action, target UUID and UTC interval. Return event ID, time, action and target type only. Audit successful reads without search values. No export, actor, target ID, reason or other payload. This is not approval for real data, phase acceptance or deployment.
+- **Candidate QA (R13/R14):** WCAG 2.2 AA; cold mobile LCP <=2.5s at 1.6 Mbps down, 750 kbps up, 150ms latency and 4x CPU slowdown. Isolated loopback: 20 fictional providers, 60 offerings, 100 synthetic customers, 100 VUs, 30s ramp and 120s steady, 90% browse/detail/availability and 10% booking commands. Read p95 <500ms, booking p95 <1s, unexpected errors <1%; separate expected conflicts. Repeat on authorized staging. See [tests](11-testing.md).
 
 ## Decisions reserved for later gates
 - Service area expansion and publishable categories. Define real provider eligibility and credential checks per category before enabling trade.

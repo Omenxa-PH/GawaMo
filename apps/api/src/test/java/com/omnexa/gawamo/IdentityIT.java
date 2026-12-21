@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.transaction.support.TransactionTemplate;
-import com.omnexa.gawamo.messaging.internal.MailWorker;
+import com.omnexa.gawamo.messaging.internal.DeliveryFixture;
 import java.net.http.*;
 import java.time.*;
 import java.util.*;
@@ -39,13 +39,16 @@ import static org.assertj.core.api.Assertions.*;
 
 @Testcontainers
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
-        "APP_ENV=test","APP_PUBLIC_BASE_URL=http://localhost","management.server.port=0","APP_SESSION_COOKIE_SECURE=false"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT,properties={
+        "server.port=${booking.browser.port:0}","app.booking.worker-enabled=false","APP_ENV=test",
+        "APP_PUBLIC_BASE_URL=http://127.0.0.1:${booking.browser.web.port:3175}","management.server.port=0","APP_SESSION_COOKIE_SECURE=false","APP_OUTBOX_ENABLED=false",
+        "app.cash.worker-enabled=false"})
 class IdentityIT {
+    static final String ORIGIN="http://127.0.0.1:"+System.getProperty("booking.browser.web.port","3175");
     private static final String RUNTIME=Secrets.token(), MIGRATION=Secrets.token(), STORE=Secrets.token();
     private static final String MFA_KEY=Base64.getEncoder().encodeToString(Secrets.random(32));
     private static final String MAIL_KEY=Base64.getEncoder().encodeToString(Secrets.random(32));
-    private static final String AREA="9df84037-c0da-47f2-b369-f1280eaa142e";
+    static final String AREA="9df84037-c0da-47f2-b369-f1280eaa142e";
     private static final String PASSWORD=Secrets.token();
 
     private static String image(String service) {
@@ -73,6 +76,21 @@ class IdentityIT {
         var v3=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
                 .defaultSchema("foundation").target("3").load();
         assertThat(v3.migrate().migrationsExecuted).isEqualTo(2);
+        var v4=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+                .defaultSchema("foundation").target("4").load();
+        assertThat(v4.migrate().migrationsExecuted).isEqualTo(1);
+        var v5=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+            .defaultSchema("foundation").target("5").load();
+        assertThat(v5.migrate().migrationsExecuted).isEqualTo(1);
+        var v6=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+            .defaultSchema("foundation").target("6").load();
+        assertThat(v6.migrate().migrationsExecuted).isEqualTo(1);
+        var v10=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+            .defaultSchema("foundation").target("10").load();
+        assertThat(v10.migrate().migrationsExecuted).isEqualTo(4);
+        var v11=Flyway.configure().dataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION)
+            .defaultSchema("foundation").target("11").load();
+        assertThat(v11.migrate().migrationsExecuted).isEqualTo(1);
         p.add("APP_DB_URL",postgres::getJdbcUrl);
         p.add("APP_DB_USER",() -> "gawamo_runtime");
         p.add("APP_DB_PASSWORD",() -> RUNTIME);
@@ -86,6 +104,12 @@ class IdentityIT {
         p.add("APP_SCAN_PORT",() -> scanner.getMappedPort(3310));
     }
 
+    @org.springframework.test.context.bean.override.convention.TestBean(name="clock")
+    Clock testClock;
+    ScenarioClock time() { return (ScenarioClock) testClock; }
+    static Clock clock() { return new ScenarioClock(); }
+    @AfterEach void restoreTime() { time().reset(); }
+
     @Autowired Environment env;
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate db;
@@ -93,20 +117,27 @@ class IdentityIT {
     @Autowired MailTokens tokens;
     @Autowired Flyway flyway;
     @Autowired TransactionTemplate tx;
+    @Autowired org.springframework.context.ApplicationContext context;
 
-    private JdbcTemplate owner() {
+    JdbcTemplate owner() {
         return new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(),"gawamo_migration",MIGRATION));
     }
 
+    private String scenario;
+
+    @AfterAll
+    static void contractEvidence() throws IOException { IdentityContract.writeEvidence(); }
+
     @BeforeEach
-    void startWithFreshPeerBudgets() {
+    void startWithFreshPeerBudgets(TestInfo test) {
+        scenario=test.getTestMethod().orElseThrow().getName();
         // Every scenario shares the loopback peer. Keep peer throttling active within each scenario.
         for (String scope:List.of("auth-ip","bootstrap","upload-ip","catalog-search")) {
             db.update("UPDATE identity.rate_limits SET expires_at=now() WHERE bucket=?",Secrets.hash(scope+":127.0.0.1"));
         }
     }
 
-    private class Browser {
+    class Browser {
         final HttpClient client=HttpClient.newHttpClient();
         String cookie="";
         String csrf="";
@@ -130,8 +161,12 @@ class IdentityIT {
                     response.statusCode(),response.body(),response.headers().firstValue("Content-Type").orElse(""));
             return response;
         }
-        JsonNode expect(HttpResponse<byte[]> response,int code) {
+        void expectStatus(HttpResponse<byte[]> response,int code) {
             assertThat(response.statusCode()).as("%s %s",response.request().method(),response.request().uri().getPath()).isEqualTo(code);
+            IdentityContract.verified(scenario,response.request().method(),response.request().uri().getPath().substring(uri.length()),code);
+        }
+        JsonNode expect(HttpResponse<byte[]> response,int code) {
+            expectStatus(response,code);
             if (code==204) return null;
             JsonNode body=json.readTree(response.body());
             if (code>=400) {
@@ -147,7 +182,7 @@ class IdentityIT {
         JsonNode write(String method,String path,Object data,UUID key,int status) throws Exception {
             bootstrap();
             return expect(raw(method,path,"application/json",data==null?new byte[0]:json.writeValueAsBytes(data),
-                    "http://localhost",csrf,key),status);
+                    ORIGIN,csrf,key),status);
         }
         JsonNode post(String path,Object data,int status) throws Exception {
             return write("POST",path,data,UUID.randomUUID(),status);
@@ -188,13 +223,13 @@ class IdentityIT {
             parts.write(bytes);
             parts.write("\r\n--part--\r\n".getBytes(US_ASCII));
             return expect(raw("POST","/assets","multipart/form-data; boundary=part",parts.toByteArray(),
-                    "http://localhost",csrf,null),status);
+                    ORIGIN,csrf,null),status);
         }
     }
 
     @Test @Order(1)
     void upgradeSessionCsrfTokensThrottleAndRevocation() throws Exception {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         var b=new Browser();
         b.bootstrap();
@@ -204,12 +239,12 @@ class IdentityIT {
         assertThat(db.queryForObject("SELECT count(*) FROM providers.profiles",Integer.class)).isZero();
         b.get("/areas?cursor=invalid",400);
         b.get("/me",401);
-        for (String origin:List.of("http://localhost","https://other.test")) {
+        for (String origin:List.of(ORIGIN,"https://other.test")) {
             var res=b.raw("POST","/auth/login","application/json","{}".getBytes(),origin,
-                    origin.equals("http://localhost")?null:b.csrf,null);
+                    origin.equals(ORIGIN)?null:b.csrf,null);
             assertThat(b.expect(res,403).get("code").asString()).isEqualTo("CSRF_INVALID");
         }
-        b.expect(b.raw("POST","/auth/login","application/json","{}".getBytes(),"http://localhost",Secrets.token(),null),403);
+        b.expect(b.raw("POST","/auth/login","application/json","{}".getBytes(),ORIGIN,Secrets.token(),null),403);
         String first=b.register();
         String beforeLogin=b.cookie;
         assertThat(db.queryForObject("SELECT count(*) FROM identity.sessions WHERE token_hash=? AND csrf_token_hash=?",
@@ -274,7 +309,92 @@ class IdentityIT {
         other.get("/me",401);
     }
 
-    private Browser admin(String role) throws Exception {
+    @Test
+    void registeredApiMatchesContract() {
+        IdentityContract.verifyRoutes(context.getBean("requestMappingHandlerMapping",
+                org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping.class));
+    }
+
+    @Test @Order(31)
+    void retentionDryRun() { RetentionDryRun.verify(this); }
+
+    @Test @Order(5)
+    void privacyHold() throws Exception { new BookingChecks(this).privacyHold(); }
+
+    @Test @Order(30)
+    void privacyOperations() throws Exception {
+        var customer=new Browser().active();
+        var operator=admin("ADMIN_PRIVACY");
+        var colleague=admin("ADMIN_PRIVACY");
+        String queue="/admin/privacy-requests";
+        for (String kind:List.of("ACCESS","CORRECTION","DELETION","DEACTIVATION")) {
+            String reference=customer.post("/me/privacy-requests",Map.of("kind",kind,"description","Private sample"),201)
+                    .get("id").asString();
+            String path=queue+"/"+reference;
+            customer.get(queue,403);
+            assertThat(operator.get(queue,200).toString()).contains(reference).doesNotContain("Private sample",customer.email);
+            operator.get(path,404);
+            operator.post(path+"/claim",Map.of("expectedVersion",0),200);
+            colleague.get(path,404);
+            assertThat(operator.get(path,200).get("description").asString()).isEqualTo("Private sample");
+            String outcome=switch (kind) {
+                case "DELETION" -> "PRESERVED";
+                case "DEACTIVATION" -> "DEACTIVATED";
+                default -> "HANDOFF";
+            };
+            var body=Map.of("expectedVersion",1,"outcome",outcome,"reason","Reviewed synthetic case");
+            UUID key=UUID.randomUUID();
+            colleague.post(path+"/resolve",body,404);
+            var resolved=operator.write("POST",path+"/resolve",body,key,200);
+            assertThat(resolved.get("status").asString()).isEqualTo("RESOLVED");
+            assertThat(operator.write("POST",path+"/resolve",body,key,200)).isEqualTo(resolved);
+            operator.get(path,404);
+            assertThat(owner().queryForObject("SELECT count(*) FROM operations.audit_log WHERE target_id=? AND action='PRIVACY_RESOLVED'",
+                    Integer.class,UUID.fromString(reference))).isOne();
+            if (!kind.equals("DEACTIVATION")) assertThat(customer.get("/me/privacy-requests",200).toString())
+                    .contains("RESOLVED").doesNotContain("Private sample",outcome);
+        }
+        customer.get("/me",401);
+    }
+
+        @Test @Order(5)
+        void redactedAuditSearch() throws Exception {
+        String route="/admin/audit";
+        new Browser().get(route,401);
+        new Browser().active().get(route,403);
+        admin("ADMIN_SUPPORT").get(route,403);
+        var auditor=admin("ADMIN_AUDITOR");
+        var staff=owner();
+        UUID actor=staff.queryForObject("SELECT id FROM identity.users WHERE email_normalized=?",UUID.class,auditor.email);
+        UUID target=UUID.randomUUID();
+        for (int index=1;index<=3;index++) {
+            staff.update("""
+                INSERT INTO operations.audit_log(id,actor_user_id,action,target_type,target_id,request_id,reason,occurred_at)
+                VALUES(?,?,'SAMPLE_READ','SAMPLE',?,?,'Private sample',?)
+                """,new UUID(0,index),actor,target,UUID.randomUUID(),
+                OffsetDateTime.parse(index==3?"2026-01-02T00:00:00Z":"2026-01-01T00:00:00Z"));
+        }
+        String filters=route+"?action=SAMPLE_READ&targetId="+target+"&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&limit=1";
+        var first=auditor.get(filters,200);
+        var item=first.at("/items/0");
+        assertThat(item.propertyNames()).containsExactlyInAnyOrder("id","occurredAt","action","targetType");
+        assertThat(item.get("id").asString()).isEqualTo(new UUID(0,2).toString());
+        assertThat(item.get("action").asString()).isEqualTo("SAMPLE_READ");
+        var second=auditor.get(filters+"&cursor="+first.get("nextCursor").asString(),200);
+        assertThat(second.at("/items/0/id").asString()).isEqualTo(new UUID(0,1).toString());
+        assertThat(second.get("nextCursor").isNull()).isTrue();
+        assertThat(auditor.get(route+"?targetId="+UUID.randomUUID(),200).get("items").size()).isZero();
+        assertThat(auditor.get(route+"?action=SAMPLE",200).get("items").size()).isZero();
+        assertThat(auditor.get(route+"?action=SAMPLE_READ&from=2026-01-02T00:00:00Z",200).get("items").size()).isOne();
+        for (String query:List.of("limit=51","action=ONE&action=TWO","unknown=value","cursor=bad",
+            "from=2026-01-02T00:00:00Z&to=2026-01-02T00:00:00Z")) auditor.get(route+"?"+query,400);
+        assertThat(staff.queryForObject("""
+            SELECT count(*) FROM operations.audit_log WHERE actor_user_id=? AND action='AUDIT_SEARCH'
+            AND target_id=actor_user_id AND reason IS NULL AND metadata_redacted='{}'::jsonb
+            """,Integer.class,actor)).isEqualTo(5);
+        }
+
+        Browser admin(String role) throws Exception {
         Browser b=new Browser();
         UUID user=UUID.randomUUID();
         byte[] secret=Secrets.random(20);
@@ -288,6 +408,7 @@ class IdentityIT {
                 new Secrets.Vault(MFA_KEY).seal(user,secret));
         b.login();
         b.get("/admin/verifications",403);
+        if (role.equals("ADMIN_AUDITOR")) b.get("/admin/audit",403);
         var bad=b.post("/auth/admin-mfa/challenge",null,200);
         var badInput=Map.of("challengeId",bad.get("challengeId").asString(),"code","invalid");
         b.post("/auth/admin-mfa/verify",badInput,403);
@@ -295,9 +416,9 @@ class IdentityIT {
                 Boolean.class,UUID.fromString(badInput.get("challengeId")))).isTrue();
         var challenge=b.post("/auth/admin-mfa/challenge",null,200);
         var previous=b.cookie;
-        if (Instant.now().getEpochSecond()%30 == 29) Thread.sleep(1100);
+        if (time().instant().getEpochSecond()%30 == 29) Thread.sleep(1100);
         String code=new TimeBasedOneTimePasswordGenerator().generateOneTimePasswordString(
-                new SecretKeySpec(secret,"HmacSHA1"),Instant.now(),Locale.ROOT);
+            new SecretKeySpec(secret,"HmacSHA1"),time().instant(),Locale.ROOT);
         var answer=Map.of("challengeId",challenge.get("challengeId").asString(),"code",code);
         b.post("/auth/admin-mfa/verify",answer,200);
         assertThat(b.cookie).isNotEqualTo(previous);
@@ -403,7 +524,7 @@ class IdentityIT {
             assertThat(verifier.get("/admin/verifications?status=SUBMITTED",200).get("items").size()).isEqualTo(1);
             ops.get("/assets/"+asset,404);
             var bytes=verifier.raw("GET","/assets/"+asset,null,new byte[0],null,null,null);
-            assertThat(bytes.statusCode()).isEqualTo(200);
+            verifier.expectStatus(bytes,200);
             assertThat(bytes.body()).isEqualTo(sample());
             String review="/admin/verifications/"+id;
             var app=verifier.get(review,200);
@@ -430,6 +551,8 @@ class IdentityIT {
     void runtimeCannotGrantStaffOrMutateAuditAndDecisions() {
         assertThat(db.queryForObject("""
                 SELECT has_table_privilege('operations.audit_log','UPDATE')
+                    OR has_table_privilege('operations.audit_log','SELECT')
+                    OR has_table_privilege('operations.audit_search','UPDATE')
                     OR has_table_privilege('operations.audit_log','DELETE')
                     OR has_table_privilege('identity.admin_factors','INSERT')
                     OR has_column_privilege('identity.admin_factors','ciphertext','UPDATE')
@@ -443,7 +566,7 @@ class IdentityIT {
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
-    @Test @Order(5)
+    @Test @Order(6)
     void mailRetriesPrivatelyThenClearsDeliveryCopy(@TempDir Path dir) throws Exception {
         Browser b=new Browser();
         String raw=b.register();
@@ -453,16 +576,18 @@ class IdentityIT {
         var mailbox=dir.resolve("mail");
         var config=new MockEnvironment().withProperty("app.public-base-url","http://localhost")
                 .withProperty("APP_LOCAL_MAIL_DIR",mailbox.toString()).withProperty("app.env","prod");
-        new MailWorker(tokens,db,tx,config).deliver();
+        DeliveryFixture.identity(tokens,db,tx,config).deliver();
         assertThat(Files.exists(mailbox)).isFalse();
         assertThat(db.queryForObject("SELECT attempts"+where,Integer.class,tokenId)).isZero();
-        var worker=new MailWorker(tokens,db,tx,config.withProperty("app.env","local"));
+        var worker=DeliveryFixture.identity(tokens,db,tx,config.withProperty("app.env","local"));
         Files.createFile(mailbox); // Simulate a broken mailbox on the first attempt.
-        for (int i=0;i<5;i++) worker.deliver();
+        String due="UPDATE messaging.outbox SET next_attempt_at=TIMESTAMPTZ '1970-01-01 00:00:00+00' WHERE aggregate_id=?";
+        db.update(due,tokenId);
+        worker.deliver();
         assertThat(db.queryForObject("SELECT last_error_code"+where,String.class,tokenId)).isEqualTo("DELIVERY_FAILED");
         assertThat(tokens.read(tokenId)).isPresent();
         Files.delete(mailbox);
-        db.update("UPDATE messaging.outbox SET next_attempt_at=now() WHERE aggregate_id=?",tokenId);
+        db.update(due,tokenId);
         worker.deliver();
         assertThat(db.queryForObject("SELECT status"+where,String.class,tokenId)).isEqualTo("SENT");
         assertThat(tokens.read(tokenId)).isEmpty();
@@ -548,7 +673,7 @@ class IdentityIT {
         assertThat(available.get("imageUrl").asString()).isEqualTo("/api/v1"+publicOffer+"/image");
         assertThat(available.toString()).doesNotContain(asset,"expectedVersion","imageConsent","status",provider.email);
         var media=visitor.raw("GET",publicOffer+"/image",null,new byte[0],null,null,null);
-        assertThat(media.statusCode()).isEqualTo(200);
+        visitor.expectStatus(media,200);
         assertThat(media.headers().firstValue("Content-Type")).contains("image/jpeg");
         var derivative=ImageIO.read(new ByteArrayInputStream(media.body()));
         assertThat(derivative.getWidth()).isEqualTo(1200);
@@ -561,7 +686,7 @@ class IdentityIT {
         var profileEdit=Map.of("publicName","Synthetic Catalog Provider","bio","Local catalog test","areaIds",List.of(AREA),
                 "profileAssetId",photo,"profileImageConsent",true,"expectedVersion",owner.get("version").asLong());
         owner=provider.write("PATCH","/providers/me/profile",profileEdit,null,200);
-        assertThat(visitor.raw("GET",publicProvider+"/image",null,new byte[0],null,null,null).statusCode()).isEqualTo(200);
+        visitor.expectStatus(visitor.raw("GET",publicProvider+"/image",null,new byte[0],null,null,null),200);
 
         var quote=new HashMap<String,Object>(Map.of("categoryId",categoryId,"title","Synthetic windows",
                 "description","A test quote service","priceMode","QUOTE"));
@@ -637,7 +762,7 @@ class IdentityIT {
         visitor.get("/offerings/"+quoteId,404);
     }
 
-    private String submitCatalogApplication(Browser provider) throws Exception {
+    String submitCatalogApplication(Browser provider) throws Exception {
         String asset=provider.upload(sample(),"image/png","VERIFICATION",201).get("id").asString();
         var doc=Map.of("assetId",asset,"documentType","SYNTHETIC_ID","expiresOn",LocalDate.now().plusYears(1).toString());
         String id=provider.post("/providers/me/applications",Map.of("documents",List.of(doc)),201).get("id").asString();
@@ -672,6 +797,53 @@ class IdentityIT {
     }
 
     @Test @Order(5)
+    void directCalendarRace() throws Exception { new BookingChecks(this).direct(); }
+
+    @Test @Order(5)
+    void competingQuotes() throws Exception { new BookingChecks(this).quotes(); }
+
+    @Test @Order(5)
+    void competingCustomers() throws Exception { new BookingChecks(this).competingCustomers(); }
+
+    @Test @Order(5)
+    void bookingClockBoundaries() throws Exception { new BookingChecks(this).timeBoundaries(); }
+
+    @Test @Order(5)
+    void bookingCompletionLifecycle() throws Exception { new BookingChecks(this).completionLifecycle(); }
+
+    @Test @Order(5)
+    void deadlinesWithoutWorker() throws Exception { new BookingChecks(this).expiry(); }
+
+    @Test @Order(5)
+    void participantCommunication() throws Exception { new BookingChecks(this).communication(); }
+
+    @Test @Order(5)
+    void notificationLeaseRecovery(@TempDir Path directory) throws Exception { new BookingChecks(this).delivery(directory); }
+
+    @Test @Order(5)
+    void cashEventsAndSafeReads() throws Exception { new BookingChecks(this).cashEvents(); }
+
+    @Test @Order(5)
+    void cashCommandGuards() throws Exception { new BookingChecks(this).cashCommands(); }
+
+    @Test @Order(5)
+    void cashAndBookingDisputes() throws Exception { new BookingChecks(this).disputes(); }
+
+        @Test @Order(5)
+        @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="booking.browser.port",matches="[1-9][0-9]{0,4}")
+        void bookingBrowser() throws Exception { new BookingChecks(this).browser(PASSWORD); }
+
+    @Test @Order(5)
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="candidate.load",matches="true")
+    void candidateLoad() throws Exception { CandidateLoad.run(this); }
+
+    @Test @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="catalog.preview",matches="verify|serve")
+    void sampleCatalog() throws Exception {
+        CatalogPreview.populate(this);
+        if ("serve".equals(System.getProperty("catalog.preview"))) CatalogPreview.serve(this);
+    }
+
+    @Test @Order(6)
     void missingScannerNeverPromotesContent() throws Exception {
         scanner.stop();
         var user=new Browser().active();

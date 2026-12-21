@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "../../src/components/ui/icon";
 import { Problem } from "../../src/lib/api";
 import { catalog, activeAreas, activeCategories, serviceHref } from "../../src/features/catalog/public-data";
 import { CatalogError, CatalogPage, SearchFields, ServiceList } from "../../src/features/catalog/public-ui";
@@ -19,6 +20,13 @@ export default async function Services({ searchParams }: {
   ]);
   const reset = { ...filters };
   delete reset.cursor;
+  const labels: Record<string, string | undefined> = {
+    q: filters.q,
+    areaId: areas.status === "fulfilled" ? areas.value.find(area => area.id === filters.areaId)?.label : undefined,
+    categoryId: categories.status === "fulfilled" ? categories.value.find(item => item.id === filters.categoryId)?.label : undefined,
+    priceMode: filters.priceMode === "FIXED" ? "Fixed price" : filters.priceMode === "QUOTE" ? "Quote required" : undefined,
+    providerId: "Selected provider",
+  };
   return <CatalogPage>
     <h1>Find services</h1>
     <div className="catalog-search">
@@ -27,6 +35,17 @@ export default async function Services({ searchParams }: {
         <CatalogError href={serviceHref(reset)}>Service filters are temporarily unavailable.</CatalogError>}
       <section className="stack">
         <h2>{filters.providerId ? "Services from this provider" : "Service results"}</h2>
+        {Object.keys(reset).length > 0 && <nav className="row applied-filters" aria-label="Applied filters">
+          {Object.keys(reset).map(key => {
+            const remaining = { ...reset };
+            delete remaining[key];
+            const label = labels[key] || "Unavailable filter";
+            return <Link key={key} prefetch={false} href={serviceHref(remaining)} aria-label={`Remove ${label}`}>
+              {label}<Icon name="close" />
+            </Link>;
+          })}
+          <Link href="/services" prefetch={false}>Clear filters</Link>
+        </nav>}
         {results.status === "fulfilled" ? <>
           <ServiceList items={results.value.items} areas={areas.status === "fulfilled" ? areas.value : []}
             empty={<p>Try a different search, area, category or price mode.</p>} />

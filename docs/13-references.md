@@ -117,3 +117,7 @@ Verified against the packaged JAR and [pinned local services](../infra/compose/i
 - PostgreSQL 18.7 text search indexes require an explicit text configuration for the indexed expression. P04 uses a generated vector and `simple` for both the index source and the text query. [PostgreSQL 18 text search tables and indexes](https://www.postgresql.org/docs/18/textsearch-tables.html).
 - PostgreSQL 18.7 B-tree indexes can satisfy ordered limited results, subject to the planner and data distribution. P04 uses a creation time and UUID keyset and a separate GIN path for text matching. [PostgreSQL 18 indexes and ORDER BY](https://www.postgresql.org/docs/18/indexes-ordering.html).
 - Java 21 Image I/O writes a new JPEG from decoded pixels. P04 resizes into a new RGB image and passes no metadata from the source. [Java SE 21 ImageWriter](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/imageio/ImageWriter.html).
+
+## P05 reservation integrity
+
+Checked 2026-12-21 against PostgreSQL 18.7. [PostgreSQL 18 range constraints](https://www.postgresql.org/docs/18/rangetypes.html#RANGETYPES-CONSTRAINT) combine equality and range overlap. [btree_gist](https://www.postgresql.org/docs/18/btree-gist.html) supports UUID equality. [Row locks](https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-ROWS) last through transaction end. [SQLSTATE 23P01](https://www.postgresql.org/docs/18/errcodes-appendix.html) identifies exclusion violations. Use half-open timestamp ranges for adjacent appointments.

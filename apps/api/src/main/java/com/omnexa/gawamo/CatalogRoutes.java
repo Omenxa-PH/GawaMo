@@ -9,7 +9,10 @@ import com.omnexa.gawamo.catalog.api.Offerings.PriceMode;
 import com.omnexa.gawamo.identity.api.Access;
 import com.omnexa.gawamo.shared.PrivateAssets;
 import com.omnexa.gawamo.shared.web.Page;
+import com.omnexa.gawamo.trust.api.ReviewProjection;
 import org.springframework.http.*;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import static com.omnexa.gawamo.shared.web.Failure.check;
@@ -23,11 +26,13 @@ class CatalogRoutes {
     private final Access access;
     private final Categories categories;
     private final Offerings offerings;
+    private final ReviewProjection reviews;
 
-    CatalogRoutes(Access access, Categories categories, Offerings offerings) {
+    CatalogRoutes(Access access, Categories categories, Offerings offerings, ReviewProjection reviews) {
         this.access=access;
         this.categories=categories;
         this.offerings=offerings;
+        this.reviews=reviews;
     }
 
     @GetMapping("/categories")
@@ -55,6 +60,14 @@ class CatalogRoutes {
 
     @GetMapping("/providers/{id}")
     Offerings.ProviderDetail provider(@PathVariable UUID id) { return offerings.provider(id); }
+
+    @GetMapping("/providers/{id}/reviews")
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public Page<ReviewProjection.Review> providerReviews(@PathVariable UUID id,@RequestParam(required=false) String cursor,
+                                                         @RequestParam(defaultValue="20") int limit) {
+        offerings.requirePublicProvider(id);
+        return reviews.visible(id,cursor,limit);
+    }
 
     @GetMapping("/offerings/{id}/image")
     ResponseEntity<byte[]> offeringImage(@PathVariable UUID id) { return image(offerings.offeringImage(id)); }

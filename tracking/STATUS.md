@@ -1,12 +1,85 @@
 # Execution status — read at every session
 
-**Current phase:** P04 (catalog)
+**Current phase:** P09 (quality)
 
-**Gate:** READY_FOR_REVIEW
+**Gate:** BLOCKED (P09 candidate evidence incomplete; no staging or launch approval)
 
-**Owner approval:** P00, [P01](#p01-owner-approval) and [P02](#p02-owner-approval) approved on 2026-12-20. [P03](#p03-owner-approval) approved on 2026-12-21.
+**Owner approval:** P00, [P01](#p01-owner-approval) and [P02](#p02-owner-approval) approved on 2026-12-20. [P03](#p03-owner-approval), [P04](#p04-owner-approval), [P05](#p05-owner-approval), [P06](#p06-owner-approval), [P07](#p07-owner-approval) and [P08](#p08-owner-approval) approved on 2026-12-21.
 
-The [P04 catalog checks](#p04-catalog-handoff) and [hosted verification](#p04-hosted-verification) passed. Owner approval is pending. The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
+The [P05 local checks](#p05-local-checks) and [hosted verification](#p05-hosted-verification) passed. [P06 local verification](#p06-communication-handoff) passed and the owner approved the local phase. The [P03 launch blockers](../docs/P03-identity.md#launch-blockers) remain open.
+
+## P09 owner approval
+
+On 2026-12-22 the owner replied "I approved it" to the [P09 handoff](#p09-quality-handoff). Approval covers the reviewed local candidate on `p05-booking`, tree `9345f2232fdae44e2cd3ba1c4c8a2bef634ce517` before this tracking update. This is a working-tree snapshot, not a commit. With the candidate comparison index, `git diff --exit-code --stat 9345f2232fdae44e2cd3ba1c4c8a2bef634ce517` passed (exit 0) and `git ls-files --others --exclude-standard` found no extra files. No application tests were rerun for this documentation-only update.
+
+The [mandatory checks](../PLANS.md#gates) remain separate from owner approval. T16, T18 and T20 lack required evidence. P09 stays BLOCKED and P10 remains NOT_STARTED. This approval does not supply legal sign-off or authorize publication, staging or launch.
+
+## P09 quality handoff
+
+2026-12-21/22 Manila, `p05-booking`, local HEAD `c36c885a3a36119e67ddc1194dc536f128641714`. Uncommitted P09 changes relative to published snapshot `34f90cfd2e338d480eb4f5fa31db4bc0a2d8169b`. Compare initial P09 tree `4664d270872f38c16300097dc39c0e0f1b14628a` with `60df7022f6bd643a98f720eb64d0e12036aa44da` for the tested ADR-025 source, contract, tests and client, before follow-up guides and tracking. [Release report](p09/README.md) contains the route inventory, [commands and results](p09/README.md#command-register), [screenshots and load evidence](p09/README.md#screen-and-performance-evidence), [inventory artifacts](p09/README.md#inventory-artifacts) and [prioritized defects](p09/README.md#priorities-and-decisions). No P09 commit, push or deployment.
+
+- [R01-R11 regression and R12-R14](TRACEABILITY.md#p09-candidate-evidence): V11 supervised synthetic privacy cases, guarded deactivation, count-only retention rehearsal and offline feedback. ADR-025 resolves the missing auditor API and page: MFA `ADMIN_AUDITOR`, V12 read-only projection, audited search, OpenAPI 0.9.0 and generated client. The [approved scope](../docs/02-decisions.md#p09-candidate-decisions) does not authorize real data or certify the [PIA and operational procedures](../docs/09-security.md#privacy-operations-synthetic-only).
+- PASS local: contracts, typecheck, lint, 8 web tests, packaged build, smoke, identity, design and booking journeys. 12 Java unit and 30 integration tests passed; both opt-in integrations skipped in the main run passed separately (catalog and load). Fresh, repeat and staged upgrade through V12. Spring, OpenAPI and guide matched; [105/105 operations with successful assertions](p09/contract-assertions.json). All 42 Next pages inventoried. [Cold mobile LCP 1,256 ms](p09/mobile.json). [15 native Chrome 200% views](p09/zoom.json) passed automated checks. Source secret-only scan zero matches; retained 360-component SBOM. Candidate Compose stopped, volumes retained.
+- [T21 V12 synthetic run](p09/adr025-load.json.gz): 100 virtual users, 12,000 steady requests, 15.004 ms read p95 and 33.116 ms pending booking p95, zero unexpected errors. All 1,356 successful creates including ramp matched pending rows. Local only, no staging or production capacity claim.
+- BLOCKED: [T16 role and ownership evidence incomplete; T18 human screen-reader and visual review missing; T20 independent dependency and image results absent](p09/README.md#outstanding-review-record). Real notice, terms, privacy/legal review, secure delivery, retention exceptions and operational readiness remain launch blockers.
+
+Remain at [P09](../prompts/P09-quality.md) until the required evidence is complete. [P10](../prompts/P10-deployment.md) would repeat T21 on authorized staging and prove T22.
+
+## Frontend refresh before P09
+
+**READY_FOR_REVIEW** (local frontend diff against `c36c885a3a36119e67ddc1194dc536f128641714` on `p05-booking`, 2026-12-21). Owner-requested work before [P09](../prompts/P09-quality.md); the phase gate above is unchanged. No API, schema, permission, dependency, or deployment changes. See [affected requirements and proof](TRACEABILITY.md#frontend-refresh-evidence).
+
+- [Public pages](../apps/web/app/page.tsx) and [catalog components](../apps/web/src/features/catalog/public-ui.tsx): photo-backed search, keyboard suggestions, shareable filters, quick views, and service and review navigation.
+- [Workspace shell](../apps/web/src/components/layout/shell.tsx), [booking](../apps/web/src/features/booking/bookings.tsx), [messaging](../apps/web/src/features/messaging/communication.tsx), and [auth](../apps/web/src/features/identity/auth.tsx): compact customer navigation, Manila date shortcuts, clearer booking and message states, and password visibility.
+- Design references: [NN/g filter categories](https://www.nngroup.com/articles/filter-categories-values/), [W3C modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), [web.dev tap targets](https://web.dev/articles/accessible-tap-targets), and [GOV.UK radios](https://design-system.service.gov.uk/components/radios/).
+
+| Check | Result and proof |
+|---|---|
+| `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` | PASS 0 each; eight Vitest tests. Production build used the same `APP_INTERNAL_API_URL` as each local run. |
+| `apps/api/mvnw -f apps/api/pom.xml -ntp '-Dit.test=IdentityIT#bookingBrowser' -Dbooking.browser.port=18089 -Dbooking.browser.web.port=3196 verify` | PASS 0; 12 unit tests and one current-API integration, no skips. Final checks include opening search suggestions and submitting on the first mobile tap. Proof: Maven Failsafe report and `/tmp/gawamo-ui-review/browser/`. |
+| `pnpm --filter @gawamo/web test:identity` | PASS 0 on the warm isolated database, object store, and scanner; an earlier rerun timed out at application submission. Proof: `/tmp/gawamo-ui-review/identity/`. |
+| Local Playwright/axe public viewport sweep | PASS 0; 32 captures at 360, 390, 768, 1024, and 1440px on the populated test catalog before the final touch fix. Final touch behavior rerun in `bookingBrowser`. Proof: `/tmp/gawamo-ui-review/public/`. |
+| `git diff --check` | PASS 0. |
+
+Full P09, cross-browser testing, and manual 200% zoom review were not run. The old populated P07 demo stopped independently; current-API browser evidence uses isolated synthetic data. No production data was used. No commit, push, or deployment authorized for this refresh.
+
+### Signed-in workspaces
+
+**READY_FOR_REVIEW** (2026-12-21, owner-requested follow-up to the local `p05-booking` diff against `c36c885a3a36119e67ddc1194dc536f128641714`). [Mobile comparison](signed-in-workspaces.png) from isolated Chromium sessions. [Traceability](TRACEABILITY.md#signed-in-workspace-evidence). No changes to permissions, API, migrations, packages or phase gates.
+
+- [Navigation](../apps/web/src/components/layout/shell.tsx) and [workspace selection](../apps/web/src/features/identity/workspace.tsx): four primary customer links on phones, separate provider and staff tools, secondary destinations based on existing roles.
+- [Account and addresses](../apps/web/src/features/identity/account.tsx), [bookings](../apps/web/src/features/booking/bookings.tsx), [requests](../apps/web/src/features/booking/requests.tsx) and [messages](../apps/web/src/features/messaging/communication.tsx): profile and privacy disclosures, dated booking rows and history, current-page quote sorting, inbox and unread states.
+- [Provider home](../apps/web/src/features/identity/provider.tsx) and [calendar](../apps/web/src/features/booking/calendar.tsx): pending work, confirmed bookings, queue switches and expandable weekday hours. [Administration](../apps/web/src/features/identity/admin.tsx), [disputes](../apps/web/src/features/trust/disputes.tsx) and [reviews](../apps/web/src/features/trust/reviews.tsx): actionable counts, filters, case details and moderation disclosures. Shared [controls](../apps/web/src/components/ui/controls.tsx) and [styles](../apps/web/src/styles) retain the existing tokens.
+
+| Check | Result and proof |
+|---|---|
+| `pnpm typecheck`, `pnpm lint`, `pnpm test`, `APP_INTERNAL_API_URL=http://127.0.0.1:18089 pnpm build` | PASS 0 each; eight web tests. Fixed the browser-global lint finding before rerunning. |
+| `BOOKING_OUTPUT=/tmp/gawamo-auth-review/browser apps/api/mvnw -f apps/api/pom.xml -ntp '-Dit.test=IdentityIT#bookingBrowser' -Dbooking.browser.port=18089 -Dbooking.browser.web.port=3196 verify` | PASS 0; 12 unit tests, one integration, no skips. Same API origin as the build. 47 captures in the output directory; Maven Failsafe report in `apps/api/target/failsafe-reports/`. Earlier heading-order and transient contrast findings fixed; mobile date wrapping fixed and regression tested. |
+| `IDENTITY_OUTPUT=/tmp/gawamo-auth-review/identity pnpm --dir apps/web test:identity` | PASS 0; six captures. Isolated local identity stack, same API origin, ports 18089/18090, DB 55439, object store 19097 and scanner 13319. |
+| `pnpm --dir apps/web exec node --input-type=module` (Playwright preview check), `git diff --check` | PASS 0 each. Loopback preview on port 3198: login and public areas 200, signed-out account 401. |
+
+NOT RUN: separate verifier and operations browser journeys, other browser engines, manual screen reader and 200% zoom checks. Synthetic captures do not provide a login. No human approval, commit, push or deployment for this diff. [P09](../prompts/P09-quality.md) remains NOT_STARTED.
+
+### Local verification guidance
+
+2026-12-21, same local frontend diff. **READY_FOR_REVIEW**. [Auth](../apps/web/src/features/identity/auth.tsx) and [unverified accounts](../apps/web/src/features/identity/workspace.tsx) now identify the private local mailbox, not an external inbox. No delivery, API or policy change. [R02 evidence](TRACEABILITY.md#local-mail-guidance).
+
+`pnpm typecheck`, `pnpm lint`, `pnpm test` (8 tests), `node --check apps/web/tests/identity.mjs`, `APP_INTERNAL_API_URL=http://127.0.0.1:18089 pnpm build` and `git diff --check`: PASS 0 each. Focused Playwright check via `pnpm --dir apps/web exec node --input-type=module -e` against port 3198: PASS 0 (360px, synthetic registration 202, new local `.eml`, confirmation, no horizontal overflow and resend page). No mail contents retained as proof. Full packaged identity journey not rerun for this copy change. External delivery remains disabled per [local pilot policy](../docs/P03-identity.md).
+
+### Synthetic catalog preview
+
+**READY_FOR_REVIEW** (2026-12-21, local diff against `c36c885a3a36119e67ddc1194dc536f128641714` on `p05-booking`). [Test data](../apps/api/src/test/java/com/omnexa/gawamo/CatalogPreview.java), [opt-in IdentityIT scenario](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java), [launcher](../package.json) and [instructions](../README.md#try-the-local-catalog). Six fictional providers, six categories and eighteen offerings in a fresh Testcontainers environment. No production seed, invented reviews, existing user edits, migration, API or authorization changes. [R01/R04 evidence](TRACEABILITY.md#synthetic-catalog-preview). [P09](../prompts/P09-quality.md) remains NOT_STARTED.
+
+| Check | Result and proof |
+|---|---|
+| `apps/api/mvnw -f apps/api/pom.xml -ntp '-Dit.test=IdentityIT#sampleCatalog' -Dcatalog.preview=verify -Dserver.address=127.0.0.1 -Dbooking.browser.web.port=3199 verify` | PASS 0, 12 unit tests and one integration, zero skips. Checked publication, first-page mix, fixed-price slots and 18 distinct decodable public JPEGs. First photo run FAIL 1 (CSRF bootstrap HTTP 429); preview providers now reuse their token until session rotation. No limit changes. |
+| `pnpm preview:catalog` | RUNNING on loopback 3199; no exit code. Initial launch FAIL 1 due to existing Next dev lock. Fixed by isolating the web copy under the API build directory. Public API check via `node --input-type=module -e`: PASS 0; 18 offerings on 3199, zero on existing 3198. |
+| `pnpm --dir apps/web exec node --input-type=module -e` (Chromium), `git diff --check` | PASS 0 each. Home, quick view, filters, search, detail and profile at 390 and 1440px. Captures: `/tmp/gawamo-catalog-home-390.png` and `/tmp/gawamo-catalog-home-1440.png`. |
+| `sips -g pixelWidth -g pixelHeight -g format apps/api/src/test/resources/catalog/*.jpg`, `node --input-type=module -e` (source register and live API) | PASS 0 each. [18 local photos](../apps/api/src/test/resources/catalog), 960 x 540, [18 distinct sources](../README.md#try-the-local-catalog). All 18 public URLs on 3199 served no-store JPEGs; zero listings on 3198. |
+| `pnpm --dir apps/web exec vitest run tests/home.test.tsx`, `pnpm typecheck`, `pnpm lint`, `pnpm test` | PASS 0 each; four focused tests, eight web tests. [Quick view](../apps/web/src/features/catalog/public-ui.tsx) reuses the optional service photo with [compact spacing](../apps/web/src/styles/catalog.css). |
+| `pnpm --dir apps/web exec node --input-type=module -e` (Chromium, illustrated preview) | PASS 0. Home, both price filters, detail and provider photos at 390/1440px. All 18 cards and matching dialogs at 360/390/1440px, one image request per card with dialogs closed, aligned close controls, booking links reachable, no horizontal overflow or page errors. Captures: `/tmp/gawamo-catalog-{photos,quick}-{360,390,1440}.png`. |
+
+NOT RUN for the photo update: production web build, full regression suite, other browser engines or signed-in workflows on this disposable demo. The editor still flags two existing JUnit-managed containers as unclosed; Maven verification passed. No owner approval or deployment.
 
 ## Phase log
 | Phase | State | Commit / evidence | Owner approval |
@@ -15,12 +88,12 @@ The [P04 catalog checks](#p04-catalog-handoff) and [hosted verification](#p04-ho
 | P01 | APPROVED | `0af685df2d5c398f4b9ad8040a9cf9435f7a5dc6` · [approval and checks](#p01-owner-approval) | Owner · 2026-12-20 |
 | P02 | APPROVED | `866edf229bc94616a0927717d4738f77038c75f9` · [approval and checks](#p02-owner-approval) | Owner · 2026-12-20 |
 | P03 | APPROVED | `482cbf7ef19ea3601bd63ceea6b04a4a54f0f685` · [approval and checks](#p03-owner-approval) | Owner · 2026-12-21 |
-| P04 | READY_FOR_REVIEW | `f6e148e7524f64694dee178c0209ed4319ba2283` · [hosted and local checks](#p04-hosted-verification) · [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) | — |
-| P05 | NOT_STARTED | — | — |
-| P06 | NOT_STARTED | — | — |
-| P07 | NOT_STARTED | — | — |
-| P08 | NOT_STARTED | — | — |
-| P09 | NOT_STARTED | — | — |
+| P04 | APPROVED | [`8b1fcae3200f6d9cbdf278184faa230afe1e8f9a`](https://github.com/Omenxa-PH/GawaMo/commit/8b1fcae3200f6d9cbdf278184faa230afe1e8f9a) · [approval and checks](#p04-owner-approval) | Owner · 2026-12-21 |
+| P05 | APPROVED | [`ca3fbf300a45ed9af99525d03c9655fcdecbb0a3`](https://github.com/Omenxa-PH/GawaMo/commit/ca3fbf300a45ed9af99525d03c9655fcdecbb0a3) · [approval and checks](#p05-owner-approval) | Owner · 2026-12-21 |
+| P06 | APPROVED | Local working-tree diff · [approval and verification](#p06-owner-approval) | Owner · 2026-12-21 |
+| P07 | APPROVED | Local working-tree diff · [approval and verification](#p07-owner-approval) | Owner · 2026-12-21 |
+| P08 | APPROVED | `c36c885a3a36119e67ddc1194dc536f128641714` · [approval and checks](#p08-owner-approval) | Owner · 2026-12-21 |
+| P09 | BLOCKED | [Candidate evidence and remaining gates](#p09-quality-handoff) | [Owner approved candidate, 2026-12-22](#p09-owner-approval) |
 | P10 | NOT_STARTED | — | — |
 | P11 | DEFERRED | — | — |
 | P12 | DEFERRED | — | — |
@@ -36,9 +109,199 @@ The [primary-source log](../docs/13-references.md#p00-verification-log--2026-12-
 | Data | PostgreSQL 18.7, PostGIS 3.7.0, `btree_gist` | `gawamo-postgis@sha256:a8394ae2ce4763188c8783d61c6d6c6962b3a9a1b2f4449c476d8fc831321d90`. [P04 image verification](#p04-hosted-verification) covers the updated build. |
 | Supporting services | Local mailbox, RustFS 1.1.0 and ClamAV 1.5.5 | Both [private service pins](../infra/compose/identity.yaml) passed local and hosted checks. |
 
+## P08 owner approval
+
+On 2026-12-21 the owner replied "I approved all" following the P08 handoff and local commit. Approval covers the completed P08 phase at `c36c885a3a36119e67ddc1194dc536f128641714` on `p05-booking`, with the verification and launch limitations in the [phase handoff](#p08-phase-handoff). No authorization to push, merge, or deploy.
+
+`git rev-parse HEAD` and `git status --short --branch` confirmed the reviewed revision and clean worktree before recording approval. Application tests were not rerun for the status-only update. [P09 quality](../prompts/P09-quality.md) is next and has not started.
+
+## P08 phase handoff
+
+**2026-12-21 · READY_FOR_REVIEW at handoff; [owner approved afterward](#p08-owner-approval).** Nested checkout `p05-booking`. The verified implementation diff was based on `ddeeadc514b204d2e34fce72a007ed91f15d1932` and committed at `c36c885a3a36119e67ddc1194dc536f128641714`. P07 owner approval stands. No publish, merge, or deploy.
+
+R07/R09–R11 behavior verified locally. P08 adds booking completion/history, cash report/acknowledgment and holds with no support payment override, participant disputes, verified one-per-booking reviews, visible ratings and MFA support moderation. Main changes: trust, booking, payments and catalog API modules; Flyway V8–V10; [OpenAPI](../contracts/openapi.yaml) and [generated client](../packages/api-client/index.d.ts); booking, professional, help and admin screens; [browser tests](../apps/web/tests/booking.mjs), API fixtures and smoke; [traceability](TRACEABILITY.md#p08-review-and-suspension-evidence).
+
+**Owner decision:** [ADR-022](../docs/02-decisions.md#p08-review-moderation-privacy) confirms support-only moderation metadata. The [API DTO summary](../docs/08-api.md#L32) now matches the tested contract; no runtime behavior or access changed.
+
+Logs in `/tmp/gawamo-p08-handoff/`; screenshots in `browser-final/`. Browser uses loopback web `3196`, API `18089` with matching `APP_INTERNAL_API_URL` at build and runtime. Packaged smoke used isolated Compose project `gawamo-p08-handoff`, DB `55439`, probes `18090`; the database was stopped without deleting its volume. Prior previews untouched.
+
+| Command | Actual result / proof |
+|---|---|
+| `pnpm contract:generate`; `pnpm contract:check` | PASS 0 each. OpenAPI lint, synchronized TS output, one passing extension test; `contract.log`. Initial contract check exit 1 for missing anonymous security declaration, corrected. |
+| `apps/api/mvnw -f apps/api/pom.xml -ntp '-Dit.test=IdentityIT#bookingCompletionLifecycle+competingCustomers' verify` | PASS 0, 12 unit and 2 integration tests; `suspension.log`. |
+| `pnpm api:verify -Dbooking.browser.port=18089 -Dbooking.browser.web.port=3196` | PASS 0, 12 unit and 25 integration tests, 0 skips; `api-final.log`. |
+| `pnpm lint`; `pnpm typecheck`; `pnpm test`; `pnpm build` | PASS 0 each. Six unit tests, production build with `/admin/reviews` and `/help`; `lint-final.log`, `typecheck.log`, `web-tests.log`, `web-final-build.log`. Initial help lint exit 1 fixed; attempted `pnpm web:typecheck` was not a script and replaced with `pnpm typecheck`. |
+| `apps/api/mvnw -f apps/api/pom.xml -ntp '-Dit.test=IdentityIT#bookingBrowser' -Dbooking.browser.port=18089 -Dbooking.browser.web.port=3196 verify` | PASS 0 after final link adjustment, 12 unit and 1 browser-backed integration, 0 skips; `browser-final.log`. 24 Playwright captures; inspected booking review, public review, mobile help and support moderation at mobile/desktop widths. Axe/overflow checks passed. |
+| `docker compose config --quiet`; `pnpm smoke`; `docker compose stop db` | PASS 0 each for isolated project. Packaged web/API, private probes, request ID, V1–V10 and extensions; `compose-smoke.yaml`, `smoke.log`. |
+| `pnpm scan`; `pnpm scan:image`; `pnpm scan:identity` | PASS 0 each with pinned Trivy 0.77.0 and local pinned images; `scan.log`, `scan-image.log`, `scan-identity.log`. |
+| `git diff --check`; `git diff --cached --name-only` | PASS 0; no whitespace errors or staged files. |
+| Hosted CI, launch review, real legal/privacy/support content, operational audit UI | NOT RUN / deferred. No hosted publication authorized. Image builds and frozen install were not repeated; dependencies and pinned images were unchanged. |
+
+Next after [owner approval](#p08-owner-approval): [P09 quality](../prompts/P09-quality.md).
+
+## P08 cash and disputes
+
+**2026-12-21 · IN_PROGRESS.** The owner replied “do it” to the recommended mismatch rule; see [ADR-021](../docs/02-decisions.md#p08-cash-dispute-decision). That decision does not approve the phase. The unstaged working-tree diff on `p05-booking` at `ddeeadc514b204d2e34fce72a007ed91f15d1932` adds [V9](../apps/api/src/main/resources/db/migration/V9__disputes.sql), [cash and dispute contracts](../contracts/openapi.yaml), generated client types, [participant booking actions](../apps/web/src/features/booking/bookings.tsx), and the [support queue and detail](../apps/web/src/features/trust/disputes.tsx). Cash disagreement before reporting now opens a booking hold without a cash change; an explicit cash dispute after reporting sets `CASH_DISPUTED` and remains disputed after resolution. No payment override, refund, publication or deployment.
+
+| Check | Actual result and proof |
+|---|---|
+| Targeted Maven `verify`: `IdentityIT#bookingCompletionLifecycle`, `FoundationIT#validatesFreshMigrationAndRepeatRun,IdentityIT#cashCommandGuards+bookingCompletionLifecycle`, `IdentityIT#cashAndBookingDisputes` | PASS 0 final, zero skips; logs respectively `cash-http-verified.log`, `dispute-base-wired.log`, `dispute-http-verified.log` in `/tmp/gawamo-p08-trust.VstzfIUN/`. Initial FAIL 1 runs exposed missing contract/error-code entries, the module composition boundary, simulated MFA time and a schema shape not supported by the fixture. The first contract rerun was exit 127 from the outer workspace root; subsequent runs used the nested repo. |
+| `pnpm contract:lint`; `pnpm contract:generate`; `pnpm contract:check` | PASS 0, OpenAPI lint, generated drift check and one extension test; `contract-generate.log`, `contract-check.log`. |
+| `pnpm lint`; `pnpm typecheck`; `pnpm test`; `APP_INTERNAL_API_URL=http://127.0.0.1:18089 pnpm build` | PASS 0 final, six web tests; `web-lint-verified.log`, `web-typecheck.log`, `web-tests.log`, `browser-build-rerun.log`. The VS Code test adapter found no tests; the repository script ran both files. Initial lint/type checks exited 1 on an unused import, a required empty-state body and an unused test initializer, corrected before final runs. |
+| `pnpm api:verify -Dbooking.browser.port=18089 -Dbooking.browser.web.port=3196` with matching internal URL and `BOOKING_OUTPUT` | PASS 0 final, 12 unit and 25 integration tests, zero skips; `api-regression-verified.log`. Initial full run exited 1 on P07's read-only route inventory assertion; updated to assert the exact four P08 cash routes. The isolated browser gate also passed, `browser-verified.log`; initial browser runs exited 1 on history, alert and resolution selectors. |
+| Browser and screenshot review | PASS for the quoted journey and support resolution, including 390 px and desktop axe/overflow checks. `browser/` contains the mismatch, held booking, two support case captures and the disputed cash state. Direct completion and cash are covered by the real HTTP fixture; direct completion UI remains untested. |
+| Packaged Compose smoke, hosted checks, updated scans and remaining P08 UAT | NOT RUN for this slice. Fresh and repeat V9 are covered by FoundationIT. |
+
+Remaining: verified customer reviews, visible public aggregates, moderation and reasons, dedicated suspension safety checks, remaining public route coverage and the final full-phase review gate. Continue [P08 trust](../prompts/P08-trust.md); [P09 quality](../prompts/P09-quality.md) stays NOT_STARTED. No new persistent P08 preview was started; browser servers were isolated and stopped by the test.
+
+## P08 booking lifecycle
+
+**2026-12-21 · initial slice, superseded by the [cash and disputes results](#p08-cash-and-disputes).** The working-tree diff on `p05-booking` at `ddeeadc514b204d2e34fce72a007ed91f15d1932` adds the start, request-completion and confirm-completion routes to OpenAPI 0.7.0 and the generated client. Booking handles those actions under its existing lock and idempotency boundary, with V8 constraints, append-only history, and participant notification routing. The three routes cover both direct and quoted bookings. P07 remains approved; no P08 commit or publication.
+
+| Command | Actual result and proof |
+|---|---|
+| `pnpm contract:lint`; `pnpm contract:generate`; `pnpm contract:check` | PASS 0 each, one extension test. |
+| `apps/api/mvnw -f apps/api/pom.xml -ntp -DskipTests compile` | PASS 0. |
+| `apps/api/mvnw -f apps/api/pom.xml -ntp '-Dit.test=FoundationIT#validatesFreshMigrationAndRepeatRun,IdentityIT#bookingCompletionLifecycle' verify` | PASS 0, 12 unit and two PostgreSQL integration tests, zero skips. Final proof: `/tmp/gawamo-p08-check.b3i3iPRz/lifecycle-verified.log`. Initial runs exited 1 on quote fixture status, simulated-time session expiry, event allowlist and event ordering assertion, resolved in the final run. |
+| `pnpm --filter @gawamo/web exec tsc --noEmit --incremental false`; `git diff --check`; `git diff --cached --exit-code` | PASS 0 each. Client types match the lifecycle contract; nothing staged. |
+| Full regression and browser UAT | NOT RUN at the initial slice; see the [subsequent results](#p08-cash-and-disputes). |
+
+## P07 owner approval
+
+On 2026-12-21 the owner replied “I approve it now” after the [completed P07 handoff](#p07-payment-handoff) and the temporary synthetic cash demo. Approval covers the completed P07 local working-tree diff on `p05-booking` at HEAD `ddeeadc514b204d2e34fce72a007ed91f15d1932`, not the temporary demo fixture. No separate P07 commit or authorization to publish, merge, or launch.
+
+Approval checks: `git rev-parse HEAD`, `git diff --cached --exit-code`, and `git diff --check` all passed (exit 0). A checksum dry run against the `cash-review` snapshot reported no application or test content changes; it excluded docs, generated build output, and local settings. Application tests were NOT RUN again for this status-only approval. The [P07 handoff](#p07-payment-handoff) records the verified results. [P08 trust](../prompts/P08-trust.md) was not started at the time of this approval.
+
+## P07 payment handoff
+
+**2026-12-21 · READY_FOR_REVIEW at handoff; [owner approved afterward](#p07-owner-approval).** Final local working-tree diff on `p05-booking` at `ddeeadc514b204d2e34fce72a007ed91f15d1932`, layered on the [approved P06 local diff](#p06-owner-approval); no separate P07 commit. This adds V7, the booking snapshot and payments/outbox processing, the read-only cash endpoint and generated client, the booking panel, real database and browser tests plus smoke, and the accompanying docs and [R09 evidence](TRACEABILITY.md#p07-cash-evidence). The only new public path is `GET /api/v1/bookings/{id}/cash` (OpenAPI 0.6.0). The owner delegated the ID choice; keep `bookingId` as the sole identifier, matching the preview and V7 primary key. The startup tests verify online payment activation is rejected. No cash writes via HTTP, money movement, fees, checkout, wallet or payout.
+
+Proof directories below are relative to `/tmp/gawamo-p07-check.cqYdTSp1/`. Browser checks used the isolated `cash-review` snapshot; the original checkout and P05 services were not used as test build outputs.
+
+| Command | Actual result and proof |
+|---|---|
+| `pnpm install --frozen-lockfile --offline`; `pnpm build` | PASS 0 each. `cash-review-install.log`, `cash-review-build.log`, `cash-review-preview-build.log`. |
+| `pnpm api:verify -Dbooking.browser.port=18082` | PASS 0. 12 unit, 23 PostgreSQL integrations including the packaged booking journey, zero skips. `cash-review-api.log`, `cash-review/apps/api/target/failsafe-reports/`, `cash-browser/`. Earlier void-assertion failures were resolved with a bounded wait for the real API state. |
+| `pnpm contract:check`; `pnpm lint`; `pnpm typecheck`; `pnpm test` | PASS 0 each; one contract extension test and six web tests. `cash-review-contract-check.log`, `cash-review-lint.log`, `cash-review-typecheck.log`, `cash-review-test.log`. |
+| `pnpm smoke`; `pnpm --filter @gawamo/web test:design` | PASS 0 each, packaged V7 and axe/overflow checks. `cash-review-smoke.log`, `cash-review-design.log`, `cash-review-design/`. |
+| `pnpm --filter @gawamo/web test:identity` | PASS 0 with one local mail worker, `cash-review-identity-rerun.log`. First attempt failed (1) on local mail delivery while the preview API shared the outbox; rerun passed with that competing process stopped. |
+| `actionlint .github/workflows/foundation.yml`; `pnpm scan`; `pnpm scan:image`; `pnpm scan:identity` | PASS 0 each. `cash-review-actionlint.log`, `cash-review-scan.log`, `runall-scan-image.log`, `runall-scan-identity.log`. Image checks reused the same pinned digests; no image pins changed. |
+| Final loopback preview (`http://127.0.0.1:3187/`) | PASS 0. Web 200, API readiness 200, signed-out cash 401. `cash-review-preview-health.log`. |
+| Hosted P07 verification | NOT RUN. No publishing or hosted CI is authorized by local review. |
+
+R09 stays IN_PROGRESS until [P08 trust](../prompts/P08-trust.md) provides the complete cash workflows, request idempotency, and atomic dispute case and hold integration with the existing cash guards. The [final owner approval](#p07-owner-approval) is separate from the [earlier preview approval](#p07-local-preview-approval).
+
+## P07 local preview approval
+
+On 2026-12-21 the owner replied “Now I approved it” to the P07 preview handoff at `http://127.0.0.1:3187/`. Approval covers the demonstrated local preview of the working-tree snapshot based on HEAD `ddeeadc514b204d2e34fce72a007ed91f15d1932`, not the completed phase. No P07 commit, publication, merge, or launch approval was given.
+
+The preview serves only `GET /api/v1/bookings/{id}/cash` for cash. The local run passed `pnpm api:verify -Dbooking.browser.port=18080` (12 unit and 23 PostgreSQL integration tests, no skips, packaged booking browser journey), `pnpm test` (6 tests), `pnpm contract:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm smoke`, the identity and design browser checks, `actionlint`, and the repository and pinned-image scans. The separate preview database check confirmed Flyway V7, and the signed-out cash route returned `401 AUTH_REQUIRED`. Proof is local under `/tmp/gawamo-p07-check.cqYdTSp1/runall-*`.
+
+At the time of this preview approval, the booking cash panel, retry control, browser coverage and final handoff were still open. See the [completed local handoff](#p07-payment-handoff) for their current status.
+
+## P06 owner approval
+
+On 2026-12-21 the owner replied “I approve” to the [P06 local handoff](#p06-communication-handoff). Approval covers [R08 and the P06 portion of R14](TRACEABILITY.md#p06-communication-evidence) in the reviewed working-tree diff at local HEAD `ddeeadc514b204d2e34fce72a007ed91f15d1932`, compared with the approved P05 snapshot `ca3fbf300a45ed9af99525d03c9655fcdecbb0a3`. There is no separate P06 commit. This approval does not authorize publishing, merging or launching.
+
+| Approval check | Result |
+|---|---|
+| `git branch --show-current`, `git rev-parse HEAD`, `git diff --cached --exit-code` | PASS 0 each. Branch and HEAD matched the handoff; nothing staged. |
+| Isolated P05 index: `git diff --check`, `git diff --shortstat`, `git ls-files --others --exclude-standard` | PASS 0 each. Reviewed scope remained 31 modified files and 19 additions before this status edit. |
+
+Application tests were NOT RUN again for this status-only approval. [P07 payment](../prompts/P07-payment.md) was not started at the time of this approval.
+
+## P06 communication handoff
+
+**2026-12-21 · local READY_FOR_REVIEW at handoff; [owner approved afterward](#p06-owner-approval).** [P05 approval](#p05-owner-approval) at `ca3fbf300a45ed9af99525d03c9655fcdecbb0a3` satisfies the predecessor gate. The owner resolved the pre-implementation safety and recipient-policy blockers in [ADR-020](../docs/02-decisions.md#p06-communication-decisions). That decision did not approve the completed phase or authorize publication.
+
+- Local branch `p05-booking`, HEAD `ddeeadc514b204d2e34fce72a007ed91f15d1932`; P06 is an unstaged working-tree diff against approved P05. The isolated P05 index shows 31 modified files and 19 additions; the normal index was not changed. No P06 commit, PR, push or hosted run.
+- [OpenAPI 0.5.0](../contracts/openapi.yaml) and [generated client](../packages/api-client/index.d.ts) add 13 operations (82 total). [V6](../apps/api/src/main/resources/db/migration/V6__communication.sql), [messaging services](../apps/api/src/main/java/com/omnexa/gawamo/messaging/internal/) and [private web views](../apps/web/src/features/messaging/communication.tsx) implement participant chat, scoped support evidence, redacted notices, retry and delivery deduplication. [Traceability](TRACEABILITY.md#p06-communication-evidence) covers R08 and R14's T11 slice. [Recovery notes](../docs/12-deployment.md#p06-notification-recovery) describe controlled dead-letter replay.
+
+### P06 local checks
+
+Private evidence `P06=/tmp/gawamo-p06-check.r7KWbtDr`; Corretto 21.0.13.1.2, Node 26.15.1, pnpm 12.30.1, PostgreSQL 18.7 and the pinned images. Synthetic P06 Compose project `gawamo-p06-check` used API 18080, management 18081 and alternate DB/object/scanner ports. `APP_INTERNAL_API_URL=http://127.0.0.1:18080` was used for packaged build and runtime. Do not publish the temporary directory or local settings.
+
+| Command | Actual result and proof (under `$P06` unless linked) |
+|---|---|
+| `pnpm install --frozen-lockfile`, `actionlint .github/workflows/foundation.yml` | PASS 0 each. `install.log`, `actionlint.log`. Lockfile unchanged. |
+| `pnpm contract:generate`, `pnpm contract:check` | PASS 0 each. OpenAPI lint, generated-client drift and one extension test; `contract-check.log`. |
+| `apps/api/mvnw -f apps/api/pom.xml -ntp '-Dit.test=IdentityIT#participantCommunication+notificationLeaseRecovery' verify` | PASS 0. Two real PostgreSQL scenarios and 12 unit tests; `communication-routing.log`. Earlier exit 1 runs (`communication.log`, `communication-retry.log`) exposed union validation and audit read privilege in the fixture; corrected without widening runtime grants. |
+| `apps/api/mvnw -f apps/api/pom.xml -ntp -Dbooking.browser.port=18080 '-Dit.test=IdentityIT#bookingBrowser' verify` | PASS 0. `browser-a11y.log`. After an initial axe failure (exit 1, `browser.log`), the thread uses one main landmark and native list semantics. |
+| `pnpm api:test`, `BOOKING_OUTPUT="$P06/booking" pnpm api:verify -Dbooking.browser.port=18080` | PASS 0 each. 12 unit tests and 21 integration tests, zero failures/errors/skips, including fresh V6, V5-to-V6 upgrade, booking races, and the packaged journey. `api-test-final.log`, `api-verify-final.log`, Maven reports and nine `booking/*.png` captures. Earlier suite exit 1 (`api-verify.log`) exposed a runtime API URL mismatch and mail test queue ordering; both corrected. |
+| `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` | PASS 0 each. `lint-final.log` (initial missing URL import in `lint.log`), `typecheck.log`, `test.log` (six tests), `build-a11y.log`. The initial shell lacked pinned pnpm (127); repeat used the pinned tools. |
+| `pnpm db:build`, `pnpm identity:build`, `pnpm scan`, `pnpm scan:image`, `pnpm scan:identity` | PASS 0 each. Approved digests matched, no findings at the required thresholds. `db-build.log`, `identity-build.log`, `scan.log`, `scan-image.log`, `scan-identity.log`. |
+| `pnpm --dir "$bootstrap" env:init` (fresh and repeat), `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 120`, `SMOKE_WEB_PORT=3174 pnpm smoke` | PASS 0 each. Private bootstrap file and safe repeat, separate stack, smoke probes, request ID, migration and extensions. `env-init.log`, `compose-config.log`, `compose-up.log`, `smoke.log`. |
+| `pnpm --filter @gawamo/web test:identity`, `pnpm --filter @gawamo/web test:design` | PASS 0 each. `identity-final.log` and six `identity/*.png`; initial identity run (1) used the wrong local object/scan ports. `design.log`, 20 production isolation probes, keyboard checks and 75 `design/*.jpg`. |
+| `git diff --cached --exit-code --stat` and `git diff --check` against the P05 snapshot using its isolated index; new-file whitespace check; stop P06 containers by Compose project label | PASS 0 each. `untracked-whitespace.log` empty, `compose-stop.log`. P06 data retained and P05 services left running. |
+
+**Remaining work.** Hosted P06 verification, production delivery, real-data launch checks, and broader R14 restore/deployment are NOT RUN. No production transport is provided. The next phase is [P07 payment](../prompts/P07-payment.md), still NOT_STARTED.
+
+## P05 owner approval
+
+On 2026-12-21 the owner answered “yes” to “Do you formally approve P05 at `ca3fbf3`?” Approval covers [P05 scheduling, direct bookings, quotes and R07 through cancellation](TRACEABILITY.md#p05-booking-evidence) at `ca3fbf300a45ed9af99525d03c9655fcdecbb0a3`. [PR #2](https://github.com/Omenxa-PH/GawaMo/pull/2) remains open. This approval does not authorize a merge or launch.
+
+| Approval check | Result |
+|---|---|
+| `gh pr view 2`, `gh api repos/Omenxa-PH/GawaMo/actions/runs/50771779827` | PASS 0 each. The PR head and successful [Foundation run](https://github.com/Omenxa-PH/GawaMo/actions/runs/50771779827) matched the approved SHA. |
+| Isolated-index `git diff --name-status ca3fbf300a45ed9af99525d03c9655fcdecbb0a3` | PASS 0. Only `tracking/STATUS.md` and `tracking/TRACEABILITY.md` differed from the reviewed snapshot. Application tests were NOT RUN again for this documentation-only approval. |
+
+## P05 booking handoff
+
+**2026-12-21 · [Owner approved](#p05-owner-approval).** The predecessor is [P04 approval](#p04-owner-approval) at local `3c0fde2`. Local `p05-booking` contains contract-first commit `ddeeadc514b204d2e34fce72a007ed91f15d1932` plus uncommitted sources and documentation. See the [62-file public diff](https://github.com/Omenxa-PH/GawaMo/pull/2/files) and [ADR-019](../docs/02-decisions.md#p05-booking-decisions).
+
+- R04 scheduling, R05, R06 and R07 through confirmation and cancellation: [OpenAPI 0.4.0](../contracts/openapi.yaml), 17 new operations (69 total), [generated client](../packages/api-client/index.d.ts), [V5](../apps/api/src/main/resources/db/migration/V5__booking.sql), [booking services](../apps/api/src/main/java/com/omnexa/gawamo/booking/internal/), catalog/provider eligibility, identity address snapshots and command checks, shared problems and outbox publication. The calendar row serializes changes; active `[start,end)` reservations have a GiST exclusion. Histories and ID-only events commit with transitions.
+- [Web features](../apps/web/src/features/booking/), [private routes](../apps/web/app/%28identity%29/), public service actions, workspace navigation, login return, API feedback and responsive styles. [Test mapping](TRACEABILITY.md#p05-booking-evidence) includes the Java tests, [browser journey](../apps/web/tests/booking.mjs), [design regression](../apps/web/tests/design.mjs) and [smoke](../infra/scripts/smoke.mjs). See the [local guide](../README.md#try-local-booking).
+
+### P05 local checks
+
+Private temporary evidence directory `P05=/tmp/gawamo-p05-check.k1ayBTbt`, Compose project `gawamo-p05-check`, `GAWAMO_LOCAL_DIR=$P05/local`. Do not publish that directory or any local settings. Final verification used Corretto 21.0.13.1.2, pnpm 12.30.1 and PostgreSQL 18.7. Earlier focused runs also used the installed 21.0.13.0.11 JDK. No dependency or build tool changes.
+
+| Command | Actual result and proof |
+|---|---|
+| `pnpm db:build`, `pnpm identity:build`, `pnpm db:up`, `pnpm identity:up` | PASS 0 each in the interrupted run; `results`, `baseline-db-build.log`, `baseline-identity-build.log`, `db-up.log`, `identity-up.log`. Reused the running test stack. |
+| `pnpm install --frozen-lockfile`, `docker compose config --quiet`, `actionlint .github/workflows/foundation.yml` | PASS 0 each. `install.log`, unchanged lockfile, valid local config and workflow. |
+| `pnpm contract:lint`, `pnpm contract:generate`, `pnpm contract:check` | PASS 0 each. `contract-lint.log`, `contract-generate.log`, `final-contract.log`. Drift check and one extension test passed. |
+| `apps/api/mvnw -f apps/api/pom.xml -ntp -Dit.test=IdentityIT#competingCustomers verify` | PASS 0. One isolated integration test and 12 unit tests, `competing-customers.log`. Focused direct/quote/browser rerun also passed (`actions.log`). |
+| `pnpm api:test`, `BOOKING_OUTPUT="$P05/booking" pnpm api:verify -Dbooking.browser.port=8080` | PASS 0 each. 12 unit including module boundaries, 19 integration tests, zero failures/errors/skips. Fresh and V1 → V3 → V4 → V5 migration, repeat, three real races and browser test. `final-unit.log`, `provider-verify.log`, `apps/api/target/{surefire,failsafe}-reports/`. The database refusal during the outage test is expected. |
+| `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` | PASS 0 each. Six Vitest tests and 11 new dynamic routes. `provider-lint.log`, `final-types.log`, `provider-tests.log`, `final-build.log`. |
+| `pnpm smoke`, `IDENTITY_OUTPUT="$P05/identity" pnpm --filter @gawamo/web test:identity` | PASS 0 each. Web/API, probes, request IDs, V5, extensions and identity regression. `final-smoke.log`, `provider-identity.log`. |
+| `DESIGN_OUTPUT="$P05/design" pnpm --filter @gawamo/web test:design` | PASS 0. 18 isolation checks, five widths and keyboard regression, `design.log`. Booking browser captures: `booking/{direct,queue,calendar,quotes-mobile,quotes-desktop,quote-confirmed}.png`. Synthetic data only. |
+| `git diff --check 3c0fde2`, new-file whitespace and conflict-marker check, `trivy fs --disable-telemetry --scanners secret --skip-dirs node_modules --skip-dirs .next --skip-dirs target --skip-files .env --no-progress --exit-code 1 --format json .` | PASS 0. No formatting findings or secret findings. Secret-only result is not a dependency or image scan. |
+| `pnpm api:start`, `pnpm web:dev`, loopback `curl` to `/bookings` and readiness | Started locally, both probes PASS 0 (200 and UP). Stop both foreground processes before rerunning browser or smoke checks. |
+| `pnpm scan`, `pnpm scan:image`, `pnpm scan:identity` | NOT RUN locally for P05. All three passed in [hosted verification](#p05-hosted-verification). |
+
+**Recovery notes.** Earlier direct compile and clock runs failed (1) then passed (0), recorded in `results`. On resume, `pnpm` was initially missing (127) and Corepack could not find its launcher (1). Restored the pinned CLI outside the repo. The first direct TypeScript check failed on the interrupted slot/page types; the first build after the full-address preview failed (1) on empty selection. Both were repaired and rechecked. A browser stdout report warning was removed before the final run.
+
+### P05 hosted verification
+
+**2026-12-21 · [PR #2](https://github.com/Omenxa-PH/GawaMo/pull/2).** Public `p05-booking` contains one no-reply snapshot `ca3fbf300a45ed9af99525d03c9655fcdecbb0a3` above its sole parent, approved `p04-catalog` at `8b1fcae3200f6d9cbdf278184faa230afe1e8f9a`. P04 was unmerged, so it is the PR base. Tree `12ed56d3a6bb3930eaaffb709dd0bc57f8b411ab` matched the locally verified files before this local evidence update to STATUS and TRACEABILITY. Private development ancestry was not published. Do not push the local branch directly.
+
+| Command | Actual result and proof |
+|---|---|
+| `git diff --check 8b1fcae ca3fbf3^{tree}` (tree ID used), isolated-index `git diff --exit-code --name-only ca3fbf3`, `git diff --cached --exit-code --stat` | PASS 0 each. No whitespace issues, tree differences or staged changes. Local HEAD remained `ddeeadc`. |
+| `git push --dry-run`, snapshot-only `git push`, `gh pr create`, `gh pr view 2` | PASS 0 each. Open PR, one commit, 62 files. GitHub confirmed the tree, parent and no-reply author and committer. |
+| `gh run watch 50771779827 --exit-status --interval 30 --compact` (noninteractive), `gh pr checks 2`, `gh api repos/Omenxa-PH/GawaMo/actions/jobs/156676003721`, `gh run view 50771779827 --log` | PASS 0 each. [Foundation run](https://github.com/Omenxa-PH/GawaMo/actions/runs/50771779827), [verify job](https://github.com/Omenxa-PH/GawaMo/actions/runs/50771779827/job/156676003721) at `ca3fbf3`: success in 3m15s, all steps successful. |
+| [Hosted workflow](../.github/workflows/foundation.yml): `actionlint`, frozen install, `pnpm contract:check`, `pnpm db:build`, `pnpm identity:build`, `pnpm scan:identity`, `pnpm scan`, `pnpm scan:image` | PASS 0. Workflow, contract, generated client, pinned builds, upload service, workspace and database image checks passed. |
+| Hosted `pnpm api:verify`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm env:init`, `pnpm smoke` | PASS 0. 12 unit and 18 integration tests passed, zero failures or errors. One opt-in integration test (`bookingBrowser`) skipped in CI and passed locally. Packaged web, API probes, request ID, migration and extensions passed. |
+
+**Remaining work.** Synthetic testing does not authorize real trade. Notifications, work start, completion, payment, disputes and reviews are not P05 features. See the [P06 handoff](#p06-communication-handoff) for verified communication scope.
+
+## P04 owner approval
+
+On 2026-12-21 the owner replied “I approve it” to the P04 handoff for [PR #1 at `8b1fcae`](https://github.com/Omenxa-PH/GawaMo/commit/8b1fcae3200f6d9cbdf278184faa230afe1e8f9a). Local revision `6515f92b6d583dfa401b0add973b8c4431906aa7` has the same Git tree, `ab06ed02ba83badd9f86670ff8fc9301f4e11281`. Approval covers R01 and the [P04 catalog portion of R04](TRACEABILITY.md#p04-catalog-evidence) under [ADR-018](../docs/02-decisions.md#p04-catalog-decisions). The PR remains open. Real trade eligibility and launch approval remain outstanding.
+
+| Approval check | Result |
+|---|---|
+| `git status --short --branch`, `git diff --exit-code`, `git diff --cached --exit-code`, `git diff --check 95c99dc..HEAD` | PASS 0 each. Clean `p04-catalog` checkout before the approval record. |
+| `git diff --name-status f6e148e..HEAD`, `git diff --exit-code f6e148e..HEAD -- . ':!tracking/STATUS.md' ':!tracking/TRACEABILITY.md'` | PASS 0 each. Only the two tracking files changed after the [verified build](#p04-hosted-verification). |
+| `gh pr view 1`, `gh api` commit tree comparison with `git rev-parse 'HEAD^{tree}'`, `gh pr checks 1`, `gh run view 50759165812` | PASS 0 each. The reviewed head and tree matched. The first attempt failed to download Maven. [Attempt 2](https://github.com/Omenxa-PH/GawaMo/actions/runs/50759165812/job/156635108462) passed on the same revision. |
+| `python3 -` report and evidence check | PASS 0. Local Surefire and Failsafe reports show 12 unit and architecture tests and 13 integration tests with zero failures, errors or skips. Five catalog captures and the query results are present. |
+
+Only `tracking/STATUS.md` changed for this approval. Application tests were NOT RUN again for this documentation-only change. [P05 booking](../prompts/P05-booking.md) remains NOT_STARTED.
+
 ## P04 hosted verification
 
-**2026-12-21 · [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) · READY_FOR_REVIEW.** The [Foundation workflow](https://github.com/Omenxa-PH/GawaMo/actions/runs/50758417255) passed on `0b940ae` after two build corrections. The owner authorized publishing snapshots with GitHub no-reply metadata, followed by an image reproducibility correction with strict digest checks. Local history remains separate. No merge, deployment or phase approval was authorized.
+**At handoff · 2026-12-21 · [PR #1](https://github.com/Omenxa-PH/GawaMo/pull/1) · READY_FOR_REVIEW.** The [Foundation workflow](https://github.com/Omenxa-PH/GawaMo/actions/runs/50758417255) passed on `0b940ae` after two build corrections. The owner authorized publishing snapshots with GitHub no-reply metadata, followed by an image reproducibility correction with strict digest checks. Local history remains separate. [Owner approval](#p04-owner-approval) followed the handoff.
 
 | Local revision | Published snapshot | Identical Git tree |
 |---|---|---|
@@ -72,7 +335,7 @@ The [primary-source log](../docs/13-references.md#p00-verification-log--2026-12-
 
 ## P04 catalog handoff
 
-**Initial handoff · 2026-12-21 · R01 and the catalog portion of R04 verified locally.** The [subsequent hosted checks](#p04-hosted-verification) closed the CI blocker. The implementation is `a808be079a153d778e63cffba2cf908ba3c7bf0e` on `p04-catalog`, based on the P03 approval `95c99dc9b099b0ad0c3d541fca695197bbfedcbd`. Review `git diff --histogram 95c99dc..a808be0` for the 42 implementation files. The owner approved the scope in [ADR-018](../docs/02-decisions.md#p04-catalog-decisions). Phase approval is pending.
+**Initial handoff · 2026-12-21 · R01 and the catalog portion of R04 verified locally.** The [subsequent hosted checks](#p04-hosted-verification) closed the CI blocker. The implementation is `a808be079a153d778e63cffba2cf908ba3c7bf0e` on `p04-catalog`, based on the P03 approval `95c99dc9b099b0ad0c3d541fca695197bbfedcbd`. Review `git diff --histogram 95c99dc..a808be0` for the 42 implementation files. The owner approved the scope in [ADR-018](../docs/02-decisions.md#p04-catalog-decisions) and later [approved P04](#p04-owner-approval).
 
 - [Flyway V4](../apps/api/src/main/resources/db/migration/V4__catalog.sql), [catalog API](../apps/api/src/main/java/com/omnexa/gawamo/CatalogRoutes.java) and the [provider catalog interface](../apps/api/src/main/java/com/omnexa/gawamo/providers/api/ProviderCatalog.java) implement category administration, active service areas, fixed and quote offering management, publication and discovery. Read-time checks protect lists, detail and derivatives. Cabuyao remains the sole seeded area. Categories and offerings start empty.
 - The operations asset service creates a separately scanned JPEG copy from pixels. Publication requires consent. Each image response rechecks resource visibility. Originals stay private. The local catalog projects zero reviews and a null average.

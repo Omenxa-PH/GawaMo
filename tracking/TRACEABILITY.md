@@ -7,21 +7,114 @@ All IDs originate in docs/01-product.md and docs/11-testing.md. Initial state NO
 | R01 | P04 | T01,T16 | VERIFIED | [P04 catalog checks](#p04-catalog-evidence) |
 | R02 | P03 | T02,T16 | VERIFIED | [P03 accounts and session checks](#p03-identity-evidence) |
 | R03 | P03 | T03,T16,T17 | VERIFIED | [P03 local verification only](#p03-identity-evidence) |
-| R04 | P04,P05 | T01,T04,T16,T25 | IN_PROGRESS | [P04 catalog verified, P05 scheduling outstanding](#p04-catalog-evidence) |
-| R05 | P05 | T05,T06,T08,T16,T25 | NOT_IMPLEMENTED | — |
-| R06 | P05 | T06,T07,T08,T16 | NOT_IMPLEMENTED | — |
-| R07 | P05,P08 | T05,T06,T08,T09,T12,T16 | NOT_IMPLEMENTED | — |
-| R08 | P06 | T10,T11,T16 | NOT_IMPLEMENTED | — |
-| R09 | P07,P08 | T12,T13,T16,T26 | NOT_IMPLEMENTED | — |
-| R10 | P08 | T12,T14,T16,T26 | NOT_IMPLEMENTED | — |
-| R11 | P08 | T13,T15,T16 | NOT_IMPLEMENTED | — |
-| R12 | P03,P09 | T02,T03,T16,T17 | IN_PROGRESS | [P03 capture and private evidence, P09 outstanding](#p03-identity-evidence) |
-| R13 | P02 + all UI phases,P09 | T18,T19 | IN_PROGRESS | [P02 partial T18 and T19](#p02-design-evidence) · [P03 browser checks](#p03-identity-evidence) · [P04 catalog captures](#p04-catalog-evidence) |
-| R14 | P01,P06,P09,P10 | T11,T20,T21,T22 | IN_PROGRESS | [P01 partial T20](#p01-foundation-evidence) · [P04 hosted checks](#p04-catalog-evidence) |
+| R04 | P04,P05 | T01,T04,T16,T25 | VERIFIED | [P04 catalog](#p04-catalog-evidence) and [P05 scheduling](#p05-booking-evidence), synthetic data |
+| R05 | P05 | T05,T06,T08,T16,T25 | VERIFIED | [Direct requests, concurrency and deadlines](#p05-booking-evidence), local and hosted |
+| R06 | P05 | T06,T07,T08,T16 | VERIFIED | [Quote competition, visibility and expiry](#p05-booking-evidence), local and hosted |
+| R07 | P05,P08 | T05,T06,T08,T09,T12,T16 | VERIFIED | [P05 transitions through cancellation](#p05-booking-evidence); [P08 direct and quoted completion, holds, and suspension safety](#p08-lifecycle-and-cash-evidence) |
+| R08 | P06 | T10,T11,T16 | VERIFIED | [P06 local PostgreSQL and browser evidence](#p06-communication-evidence); [owner approved](STATUS.md#p06-owner-approval) |
+| R09 | P07,P08 | T12,T13,T16,T26 | VERIFIED | [PostgreSQL and multi-role browser cash acknowledgment and disputes](#p08-lifecycle-and-cash-evidence); P07 due/void foundation retained |
+| R10 | P08 | T12,T14,T16,T26 | VERIFIED | [Review, visible rating and moderation behavior verified](#p08-review-and-suspension-evidence); [owner-approved support-only metadata](../docs/02-decisions.md#p08-review-moderation-privacy) |
+| R11 | P08 | T13,T15,T16 | VERIFIED | [Participant dispute, scoped support resolution and audit](#p08-lifecycle-and-cash-evidence); [suspension and moderation safeguards](#p08-review-and-suspension-evidence) |
+| R12 | P03,P09 | T02,T03,T16,T17 | BLOCKED | [P03 capture and private evidence](#p03-identity-evidence) · [P09 synthetic staff and retention tests; review outstanding](#p09-candidate-evidence) |
+| R13 | P02 + all UI phases,P09 | T18,T19 | BLOCKED | [P02 partial T18 and T19](#p02-design-evidence) · [P03 browser checks](#p03-identity-evidence) · [P04 catalog captures](#p04-catalog-evidence) · [Frontend refresh](#frontend-refresh-evidence) · [P09 manual evidence missing](#p09-candidate-evidence) |
+| R14 | P01,P06,P09,P10 | T11,T20,T21,T22 | BLOCKED | [P01 partial T20](#p01-foundation-evidence) · [P04 hosted checks](#p04-catalog-evidence) · [P06 T11](#p06-communication-evidence) · [P09 inventory and local T21; T20 incomplete, T22 pending](#p09-candidate-evidence) |
 | R15 | P11 | T23 | DEFERRED | — |
 | R16 | P12 | T24 | DEFERRED | — |
 
 For each actual test record exact file and test case name, result, command, commit/date and CI artifact path. Partial test coverage does not make requirement VERIFIED. R14 is not fully verified until restore and deployment evidence. Historical results remain meaningful only for tested revision; regression run on final release required.
+
+## P09 candidate evidence
+
+2026-12-21/22 Manila, follow-up source/test tree `60df7022f6bd643a98f720eb64d0e12036aa44da` against the initial P09 tree `4664d270872f38c16300097dc39c0e0f1b14628a`. [Status and scope](STATUS.md#p09-quality-handoff), [test-by-test results](p09/README.md#requirement-and-test-evidence), [command register](p09/README.md#command-register). Local evidence only; no new hosted CI. [Owner approval of the reviewed candidate](STATUS.md#p09-owner-approval) does not close the outstanding evidence requirements for R12-R14.
+
+- R01-R11: [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) and [BookingChecks](../apps/api/src/test/java/com/omnexa/gawamo/BookingChecks.java) passed the listed regression scenarios. `registeredApiMatchesContract` checked [live mappings](../apps/api/src/test/java/com/omnexa/gawamo/IdentityContract.java). [105/105 operations with successful assertions](p09/contract-assertions.json) do not establish every role/object denial. [Route inventory](p09/README.md#route-audit): all 42 application pages; public terms and privacy notice await reviewed text.
+- R12: [operator API](../apps/api/src/main/java/com/omnexa/gawamo/identity/internal/PrivacyOperations.java), [V11](../apps/api/src/main/resources/db/migration/V11__privacy_operations.sql), [staff UI](../apps/web/src/features/identity/privacy.tsx). `privacyOperations`, `privacyHold` and `retentionDryRun` passed; [counts and exclusions](p09/README.md#restricted-privacy-rehearsal). T16 partial; [PIA and real policy review](../docs/09-security.md#candidate-data-inventory-and-impact-review) pending.
+- R12, ADR-025: [MFA route](../apps/api/src/main/java/com/omnexa/gawamo/AuditRoutes.java), [V12 projection](../apps/api/src/main/resources/db/migration/V12__redacted_audit_search.sql), [auditor UI](../apps/web/src/features/identity/admin.tsx). `redactedAuditSearch`, `runtimeCannotGrantStaffOrMutateAuditAndDecisions` and `bookingBrowser` passed. [Review record](p09/README.md#outstanding-review-record) separates demonstrated guards from missing evidence.
+- R13: [design](../apps/web/tests/design.mjs), [identity](../apps/web/tests/identity.mjs) and [booking](../apps/web/tests/booking.mjs) including `reviewPrivacy`, `auditReview` and `coldMobile` passed. [Native 200% measurements](p09/zoom.json), [captures, keyboard and cache limits](p09/README.md#screen-and-performance-evidence). T18 still needs manual screen-reader and visual review.
+- R14: [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java) fresh and repeat, staged upgrade through V12, `notificationLeaseRecovery` and [candidateLoad](../apps/api/src/test/java/com/omnexa/gawamo/CandidateLoad.java) passed. [Inventory](p09/README.md#inventory-artifacts) and [V12 raw timings](p09/adr025-load.json.gz). Independent dependency and image results absent, T20 incomplete. T21 synthetic candidate only. No T22 until authorized P10.
+
+## Frontend refresh evidence
+
+2026-12-21, local diff against `c36c885a3a36119e67ddc1194dc536f128641714`. See the [commands, results, and proof paths](STATUS.md#frontend-refresh-before-p09). Requirement states are unchanged.
+
+- R01, R04, R13: [Home and filter tests](../apps/web/tests/home.test.tsx) and [Playwright `discovery`](../apps/web/tests/booking.mjs) passed. URL filters, keyboard suggestions, touch search, dialog focus, responsive layout and axe.
+- R05, R06, R08, R10, R13: [Playwright booking journey](../apps/web/tests/booking.mjs) passed. Date changes clear the slot, customer navigation remains reachable, and booking, replies, and verified reviews still work on the current API.
+- R02, R03, R13: [Packaged identity journey](../apps/web/tests/identity.mjs) passed. Registration, verification, authentication, mobile navigation, role denial, and reset still work.
+
+### Signed-in workspace evidence
+
+2026-12-21, local diff against `c36c885a3a36119e67ddc1194dc536f128641714`; [commands and proof paths](STATUS.md#signed-in-workspaces), [mobile examples](signed-in-workspaces.png). No requirement status changes or hosted results.
+
+- R02, R03, R12, R13: [identity journey](../apps/web/tests/identity.mjs) PASS. Verified login, personal details, privacy disclosure and deactivation review request, address, provider application, navigation, access denial and password reset.
+- R04-R09, R13: [booking journey](../apps/web/tests/booking.mjs) PASS. Booking filters, single-line mobile day stamp, expandable weekday hours, reservation conflict and recovery, lowest-price sorting, quote acceptance, messaging, notices and cash states.
+- R10, R11, R13: same journey, `resolve` and `finishQuote` PASS. Support queue navigation, case filters, hold and resolution, moderation reason disclosure, visibility filters, hiding and restoring reviews. No verifier or operations browser coverage claimed.
+- R13 (partial T18/T19): `checkWorkspace` PASS at 360, 390, 768, 1024 and 1440px for account, provider home and support overview. `check` found no axe violations or horizontal page overflow at the captured states. Manual and cross-browser review remains outstanding.
+
+### Local mail guidance
+
+R02 / T02, 2026-12-21, local diff against `c36c885a3a36119e67ddc1194dc536f128641714`: [focused Chromium signup and mailbox check](STATUS.md#local-verification-guidance) PASS. [Identity journey](../apps/web/tests/identity.mjs) now checks local delivery guidance for registration and password reset; syntax checked, full journey not rerun after the wording change. No external delivery claimed.
+
+### Synthetic catalog preview
+
+R01/R04 (partial T01/T04), 2026-12-21 local diff against `c36c885a3a36119e67ddc1194dc536f128641714`: [IdentityIT.sampleCatalog](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) and [CatalogPreview.populate](../apps/api/src/test/java/com/omnexa/gawamo/CatalogPreview.java) PASS on isolated PostgreSQL, storage and scanner. All 18 listings visible, six categories and both price modes in the latest six, upcoming slots for every fixed service. Each provider uploads [licensed test photos](../README.md#try-the-local-catalog) with consent; the test checks clean scans and distinct, decodable public JPEGs. Chromium verified all 18 [card and Quick view](../apps/web/src/features/catalog/public-ui.tsx) photo pairs on mobile and desktop; [commands and proof](STATUS.md#synthetic-catalog-preview). No change to phase or requirement states.
+
+## P08 lifecycle and cash evidence
+
+2026-12-21 · local working-tree diff at HEAD `ddeeadc514b204d2e34fce72a007ed91f15d1932`. See [commands and proofs](STATUS.md#p08-cash-and-disputes).
+
+| Tests | Executed proof | Result |
+|---|---|---|
+| T09, T12, T16 | [BookingChecks](../apps/api/src/test/java/com/omnexa/gawamo/BookingChecks.java), `completionLifecycle`, plus the P05 regression | PASS. Direct and quoted completion, scheduled start, actor/hold guards, exact report, stale version and retry, versioned history, outbox and reservation release. |
+| T13, T15, T16, cash portion of T26 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java), `cashAndBookingDisputes`, `cashCommandGuards`, `cashEventsAndSafeReads` | PASS. Mismatch leaves due, explicit cash dispute atomically updates cash and hold; cross-account denial, one active case, support audit, idempotency, due/void outbox replay and unchanged disputed cash after resolution. |
+| T18, T19 and quoted portions of T12–T16 | [Playwright booking journey](../apps/web/tests/booking.mjs) | PASS. Real quote completion, participant cash and support screens; desktop/mobile axe and overflow checks and captures. Review and moderation are not covered. |
+| T20 migration portion | [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java), `validatesFreshMigrationAndRepeatRun` | PASS on PostgreSQL V9; packaged smoke NOT RUN. |
+
+## P08 review and suspension evidence
+
+2026-12-21 · local diff at `ddeeadc514b204d2e34fce72a007ed91f15d1932`. This supersedes open checks in the earlier P08 evidence above; see the [gate and proof logs](STATUS.md#p08-phase-handoff).
+
+| Tests | Executed proof | Result |
+|---|---|---|
+| T09, T12, T16 | [BookingChecks](../apps/api/src/test/java/com/omnexa/gawamo/BookingChecks.java), `completionLifecycle` and `competingCustomers` | PASS. Public visibility and new direct work denied under suspension; existing quote acceptance denied; confirmed direct work completes, and quote completion passes. |
+| T13–T16, T26 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java), `cashAndBookingDisputes` | PASS for implemented contract. Hold, version, actor and MFA checks; one review even with pending cash; hide/restore changes visible count/average without changing the text; reasons audited and absent from public responses. |
+| T12–T16, T18, T19, T26 | [Playwright booking journey](../apps/web/tests/booking.mjs) | PASS. Direct and quoted completion, cash/disputes, customer review, visitor rating, support hide/restore, help, axe and overflow. 24 captures; key mobile and desktop states reviewed. |
+| T20 migration portion | [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java) and [packaged smoke](../infra/scripts/smoke.mjs) | PASS. Fresh/repeated migration and packaged V1–V10, readiness and extension assertions in PostgreSQL 18.7. |
+
+## P07 cash evidence
+
+2026-12-21 · local working-tree diff at HEAD `ddeeadc514b204d2e34fce72a007ed91f15d1932`. [Handoff](STATUS.md#p07-payment-handoff) records exact commands and private evidence. No hosted P07 run.
+
+| Tests | Executed proof | Result |
+|---|---|---|
+| T13, T16, T26 foundation | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java), `cashEventsAndSafeReads` | PASS. Verified participant reads, pending without writes, concurrent/reordered events, due to void, pre-confirmation cancellation unrecorded, no public cash mutations. |
+| T12, T13, T26 foundation | `IdentityIT.cashCommandGuards` and [service fixture](../apps/api/src/test/java/com/omnexa/gawamo/payments/internal/CashCommandFixture.java) | PASS. Real locks, status, actor, hold, price, version and atomic rollback boundaries; completion and case setup are test-only. |
+| T18, T19, T26 partial | `IdentityIT.bookingBrowser` and [Playwright](../apps/web/tests/booking.mjs) | PASS. Real pending retry, due PHP amount, direct-pay wording, void, no actions, axe and overflow checks; four cash captures. |
+| T20 partial | `FoundationIT.validatesFreshMigrationAndRepeatRun`, `IdentityIT.upgradeSessionCsrfTokensThrottleAndRevocation`, [packaged smoke](../infra/scripts/smoke.mjs) | PASS. Fresh V7, staged V6-to-V7, repeat validation and packaged readiness. |
+
+## P06 communication evidence
+
+2026-12-21 · local working-tree diff against approved P05 `ca3fbf300a45ed9af99525d03c9655fcdecbb0a3`. [Handoff](STATUS.md#p06-communication-handoff) records exact commands, exits, private artifacts and regression checks. P06 hosted evidence is NOT RUN.
+
+| Requirements and tests | Actual test or proof | Result |
+|---|---|---|
+| R08 · T10, T16 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java), `participantCommunication`; [scenarios](../apps/api/src/test/java/com/omnexa/gawamo/BookingChecks.java) | PASS. Participant and outsider boundaries, both conversation scopes, same-ID retry, body mismatch, history paging and polling, unread pointer, pair blocking, read-only state, report access and audit. |
+| R08, R14 · T11 | [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java), `notificationLeaseRecovery` | PASS. Failed capture, retry, expired processing lease, concurrent claim, already-written capture, no duplicate inbox/receipts, event-time order, redacted metadata and dead lettering. R14 restore and deploy gates are outstanding. |
+| R08 · T10, T16 | `IdentityIT.bookingBrowser` and [browser journey](../apps/web/tests/booking.mjs) | PASS. Lost-response retry after real commit, one persisted message, closed history, redacted previews, correct provider/customer links and mobile/desktop accessibility and overflow checks. |
+| R14 · T20 partial | [FoundationIT](../apps/api/src/test/java/com/omnexa/gawamo/FoundationIT.java), `validatesFreshMigrationAndRepeatRun`; `IdentityIT.upgradeSessionCsrfTokensThrottleAndRevocation`; [smoke](../infra/scripts/smoke.mjs) | PASS locally for fresh V6, V5-to-V6 upgrade and packaged readiness. Not deployment or restore approval. |
+
+## P05 booking evidence
+
+2026-12-21 · [PR #2](https://github.com/Omenxa-PH/GawaMo/pull/2) at `ca3fbf300a45ed9af99525d03c9655fcdecbb0a3` matches the local implementation described in the [P05 handoff](STATUS.md#p05-booking-handoff). [Foundation](https://github.com/Omenxa-PH/GawaMo/actions/runs/50771779827) passed 12 unit and 18 integration tests, skipping only the opt-in browser test. See [hosted verification](STATUS.md#p05-hosted-verification) for commands and snapshot provenance. The [owner approved P05](STATUS.md#p05-owner-approval) at this revision on 2026-12-21.
+
+Locally, `pnpm api:verify -Dbooking.browser.port=8080` passed with 12 unit and 19 integration tests, zero failures or skips. [IdentityIT](../apps/api/src/test/java/com/omnexa/gawamo/IdentityIT.java) invokes [BookingChecks](../apps/api/src/test/java/com/omnexa/gawamo/BookingChecks.java) with [HTTP contract assertions](../apps/api/src/test/java/com/omnexa/gawamo/IdentityContract.java). Proof: `apps/api/target/failsafe-reports/`, `provider-verify.log` and `booking/` under the handoff's local evidence directory.
+
+| Case | Executed test | Result |
+|---|---|---|
+| T04, T05, T06, T16, T25 · R04, R05, R07 | `directCalendarRace` | PASS. Fixed price, title and duration survive offer changes. Stale edits, ownership, redaction, retry, key mismatch, closed and replacement dates, slot grid, two pending customers, one winner, SQLSTATE `23P01`, adjacency, protected reservations, decline, cancellation, history and outbox. |
+| T06, T07, T16 · R06, R07 | `competingQuotes`, `competingCustomers` | PASS. Own job denied, only eligible leads and own bids, withdrawal/resubmission, bounds, stale request, request close, one accepted quote and booking, alternative rejection. Suspension prevents acceptance. Two customers competing for one provider slot leave the loser OPEN with the original SUBMITTED history and event only. |
+| T08, T09 (current), T25 · R04–R07 | `deadlinesWithoutWorker`, `bookingClockBoundaries` with [ScenarioClock](../apps/api/src/test/java/com/omnexa/gawamo/ScenarioClock.java) | PASS. 24/24/72 hour deadlines, caps, expiry writes on rejected commands, 2-hour lead, 30-day horizon, inside-lead confirmation, late cancellation, hold, release and past slots. |
+| T05, T07, T09, T16, partial T18/T19 · R05–R07, R13 | `bookingBrowser` and [Playwright](../apps/web/tests/booking.mjs) | PASS locally only. Three browser sessions, pending and confirmed privacy, provider home and queue, schedule conflict and retry, cancellation, comparison and confirmation. Six axe and horizontal overflow checks passed. |
+| T20 partial · R14 | `FoundationIT.validatesFreshMigrationAndRepeatRun`, `IdentityIT.upgradeSessionCsrfTokensThrottleAndRevocation`, [smoke](../infra/scripts/smoke.mjs) | PASS locally and in CI for [V5](../apps/api/src/main/resources/db/migration/V5__booking.sql), fresh, staged upgrade, repeat and packaged services. Hosted workspace and image scans passed. |
 
 ## P04 catalog evidence
 

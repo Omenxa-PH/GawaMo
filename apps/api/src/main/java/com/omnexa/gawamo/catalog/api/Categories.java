@@ -83,7 +83,11 @@ public class Categories {
         if (!category.active() || publishing && (!local || category.credentialRule()!=null)) throw conflict();
     }
 
-    boolean localCatalog() { return local; }
+    public void requireBookable(UUID id) {
+        requireForOffering(id,true);
+    }
+
+    public boolean localCatalog() { return local; }
 
     private AdminCategory get(UUID id, boolean lock) {
         return db.query("SELECT * FROM catalog.categories WHERE id=?" + (lock ? " FOR UPDATE" : ""),

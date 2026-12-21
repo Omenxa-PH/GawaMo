@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: GawaMo API
-  version: 0.3.0
+  version: 0.9.0
   description: >-
     Same-origin API. Bootstrap CSRF before each mutation. Private responses are never cached. Rate limits
     include Retry-After.
@@ -1241,6 +1241,1280 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EditCategory'
+  /providers/me/schedule:
+    get:
+      operationId: getSchedule
+      summary: Read own Manila working hours and date replacements
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: editSchedule
+      summary: Replace hours without displacing active reservations
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditSchedule'
+  /offerings/{id}/slots:
+    get:
+      operationId: getSlots
+      summary: List available starts for a fixed offering over up to seven inclusive Manila dates
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Slots'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+  /bookings:
+    post:
+      operationId: requestBooking
+      summary: Request a fixed service without reserving the slot
+      security:
+        - session: []
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBooking'
+    get:
+      operationId: listBookings
+      summary: List own bookings without private addresses or notes
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - name: as
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - customer
+              - provider
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - CONFIRMED
+              - DECLINED
+              - CANCELLED
+              - EXPIRED
+              - IN_PROGRESS
+              - COMPLETION_REQUESTED
+              - COMPLETED
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+  /bookings/{id}:
+    get:
+      operationId: getBooking
+      summary: Read a booking as a participant
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+  /bookings/{id}/cash:
+    get:
+      operationId: getBookingCash
+      summary: Read the booking's cash acknowledgement record
+      description: Participant only. A 503 means reconciliation is pending; this read never creates or updates the record.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: A cash acknowledgement record, not a transfer or receipt of platform funds.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CashRecord'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /bookings/{id}/cash/report:
+    post:
+      operationId: reportBookingCash
+      summary: Report the exact agreed cash amount as the assigned provider
+      description: An amount mismatch returns CASH_AMOUNT_MISMATCH without a cash write. Before a valid report, a booking dispute can place a hold while cash remains due.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, reportedCentavos]
+              properties:
+                expectedVersion: {type: integer, minimum: 0}
+                reportedCentavos: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The booking cash acknowledgement record
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CashRecord'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /bookings/{id}/cash/confirm:
+    post:
+      operationId: confirmBookingCash
+      summary: Acknowledge the report as the customer after completion
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookingVersion'}
+      responses:
+        '200':
+          description: The booking cash acknowledgement record
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CashRecord'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /bookings/{id}/cash/dispute:
+    post:
+      operationId: disputeBookingCash
+      summary: Dispute reported or confirmed cash and place a booking hold
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, reason, details]
+              properties:
+                expectedVersion: {type: integer, minimum: 0}
+                reason: {type: string, minLength: 1, maxLength: 500}
+                details: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '201':
+          description: The new case, with cash disputed and the booking held
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dispute'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /providers/{id}/reviews:
+    get:
+      operationId: listPublicProviderReviews
+      summary: List visible verified reviews for an eligible public provider
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of anonymized reviews, with no moderation details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReviewPage'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /bookings/{id}/reviews:
+    post:
+      operationId: submitBookingReview
+      summary: Review an unheld completed booking as its customer
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: {type: integer, minimum: 1, maximum: 5}
+                comment: {type: string, minLength: 1, maxLength: 1000}
+      responses:
+        '201':
+          description: The anonymized customer review
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Review'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /bookings/{id}/disputes:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: openBookingDispute
+      summary: Open a booking dispute and place a hold without changing cash
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DisputeInput'}
+      responses:
+        '201':
+          description: The new case
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dispute'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+    get:
+      operationId: listBookingDisputes
+      summary: List cases for a booking as its participant
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Cases on this booking only
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DisputePage'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/reviews:
+    get:
+      operationId: listAdminReviews
+      summary: List reviews for an elevated support admin
+      security: [{session: []}]
+      parameters:
+        - name: visibility
+          in: query
+          schema: {type: string, enum: [VISIBLE, HIDDEN]}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of reviews with scoped moderation information
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/AdminReview'}
+                  nextCursor: {type: [string, 'null']}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/reviews/{id}/hide:
+    post:
+      operationId: hideAdminReview
+      summary: Hide a review with an audited reason without editing its content
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewModeration'}
+      responses:
+        '200':
+          description: The hidden review
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminReview'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/reviews/{id}/restore:
+    post:
+      operationId: restoreAdminReview
+      summary: Restore a review with an audited reason without editing its content
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewModeration'}
+      responses:
+        '200':
+          description: The restored review
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminReview'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/audit:
+    get:
+      operationId: listAuditEvents
+      summary: Read redacted audit events as an MFA-elevated auditor
+      description: Newest first. Each successful read is audited without filter values. No export.
+      security: [{session: []}]
+      parameters:
+        - name: action
+          in: query
+          description: Exact event action code
+          schema: {type: string, minLength: 1, maxLength: 100}
+        - name: targetId
+          in: query
+          schema: {type: string, format: uuid}
+        - name: from
+          in: query
+          description: Inclusive UTC instant
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          description: Exclusive UTC instant after from
+          schema: {type: string, format: date-time}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Audit events without identities, reasons or payloads
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}}
+                  nextCursor: {type: [string, 'null']}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/privacy-requests:
+    get:
+      operationId: listPrivacyCases
+      summary: Audit and list open and assigned synthetic cases as elevated privacy staff
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Queue metadata only
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/PrivacyCase'}}
+                  nextCursor: {type: [string, 'null']}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/privacy-requests/{id}:
+    get:
+      operationId: getPrivacyCase
+      summary: Audit and read one in-review synthetic case as the elevated assignee
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Assigned case and optional private request description
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivacyCaseDetail'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/privacy-requests/{id}/claim:
+    post:
+      operationId: claimPrivacyCase
+      summary: Assign an open synthetic case to the elevated privacy operator
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookingVersion'}
+      responses:
+        '200':
+          description: Assigned case metadata
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivacyCase'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/privacy-requests/{id}/resolve:
+    post:
+      operationId: resolvePrivacyCase
+      summary: Record a reviewed synthetic disposition as the elevated assignee without erasure
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrivacyResolution'}
+      responses:
+        '200':
+          description: Resolved case metadata
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivacyCase'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/disputes:
+    get:
+      operationId: listAdminDisputes
+      summary: List cases as an elevated support admin
+      security: [{session: []}]
+      parameters:
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/DisputeStatus'}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of support cases
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DisputePage'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/disputes/{id}:
+    get:
+      operationId: getAdminDispute
+      summary: Read one case with minimal booking context as an elevated support admin
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The case and its booking state and hold
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dispute, booking]
+                properties:
+                  dispute: {$ref: '#/components/schemas/Dispute'}
+                  booking:
+                    type: object
+                    required: [status, holdFlag]
+                    properties:
+                      status: {type: string, enum: [CONFIRMED, CANCELLED, IN_PROGRESS, COMPLETION_REQUESTED, COMPLETED]}
+                      holdFlag: {type: boolean}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/disputes/{id}/start-review:
+    post:
+      operationId: startAdminDisputeReview
+      summary: Start reviewing an open case as an elevated support admin
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookingVersion'}
+      responses:
+        '200':
+          description: The case in review
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dispute'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /admin/disputes/{id}/resolve:
+    post:
+      operationId: resolveAdminDispute
+      summary: Record an outcome and clear the hold without changing booking or cash status
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, resolution]
+              properties:
+                expectedVersion: {type: integer, minimum: 0}
+                resolution: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: The resolved case
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dispute'}
+        '4XX': {$ref: '#/components/responses/Error'}
+        '5XX': {$ref: '#/components/responses/Error'}
+  /bookings/{id}/accept:
+    post:
+      operationId: acceptBooking
+      summary: Reserve a pending booking as its assigned provider
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingVersion'
+  /bookings/{id}/decline:
+    post:
+      operationId: declineBooking
+      summary: Decline a pending booking with a reason
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonCommand'
+  /bookings/{id}/cancel:
+    post:
+      operationId: cancelBooking
+      summary: Cancel an eligible booking and release its reservation
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonCommand'
+  /bookings/{id}/start:
+    post:
+      operationId: startBooking
+      summary: Start scheduled work as the assigned provider
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Booking in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingVersion'
+  /bookings/{id}/request-completion:
+    post:
+      operationId: requestBookingCompletion
+      summary: Request customer confirmation of completed work
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Booking completion requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCompletionRequest'
+  /bookings/{id}/confirm-completion:
+    post:
+      operationId: confirmBookingCompletion
+      summary: Confirm completed work as the booking customer
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Completed booking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingVersion'
+  /job-requests:
+    post:
+      operationId: openJobRequest
+      summary: Request quotes using a private saved address
+      security:
+        - session: []
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRequest'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewJobRequest'
+    get:
+      operationId: listJobRequests
+      summary: List own requests or eligible redacted leads
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRequestPage'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - name: as
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - customer
+              - provider
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - OPEN
+              - BOOKED
+              - CLOSED
+              - EXPIRED
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+  /job-requests/{id}:
+    get:
+      operationId: getJobRequest
+      summary: Read own request or a redacted eligible lead
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRequest'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+  /job-requests/{id}/close:
+    post:
+      operationId: closeJobRequest
+      summary: Close an open request and reject remaining quotes
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRequest'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonCommand'
+  /job-requests/{id}/quotes:
+    post:
+      operationId: submitQuote
+      summary: Submit one available fixed quote for an eligible request
+      security:
+        - session: []
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewQuote'
+    get:
+      operationId: listQuotes
+      summary: Compare quotes as owner or read only own quotes as provider
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePage'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+  /quotes/{id}/withdraw:
+    post:
+      operationId: withdrawQuote
+      summary: Withdraw an active quote as its provider
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingVersion'
+  /quotes/{id}/accept:
+    post:
+      operationId: acceptQuote
+      summary: Confirm one quote and reject alternatives atomically
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        4XX:
+          $ref: '#/components/responses/Error'
+        5XX:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptQuote'
+  /conversations:
+    get:
+      operationId: listConversations
+      summary: List the verified participant's conversations
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Participant conversations, newest activity first
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPage'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: openConversation
+      summary: Open or retrieve the unique participant conversation
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpenConversation'}
+      responses:
+        '201':
+          description: The unique thread, including on authorized replay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Conversation'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getConversation
+      summary: Read participant thread controls and history state
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Participant conversation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Conversation'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: listMessages
+      summary: Read message history or poll for newer messages
+      description: History is newest first. Polling is oldest first after a message in this thread. Cursor and afterId are mutually exclusive; continue polling from the last returned message ID.
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: afterId
+          in: query
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Participant messages
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessagePage'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: sendMessage
+      summary: Send text in an active and unblocked conversation
+      description: Reuse the client message ID and idempotency key on retry. A different body for the same client message ID conflicts.
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SendMessage'}
+      responses:
+        '201':
+          description: Persisted message, not a read or email delivery receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatMessage'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /conversations/{id}/read:
+    post:
+      operationId: readConversation
+      summary: Advance the participant's read pointer without rewinding
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReadConversation'}
+      responses:
+        '204': {description: Pointer recorded}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /conversations/{id}/block:
+    put:
+      operationId: setConversationBlock
+      summary: Set or clear only the actor's block of this counterparty
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [blocked]
+              properties:
+                blocked: {type: boolean}
+      responses:
+        '200':
+          description: Updated participant conversation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Conversation'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /conversations/{id}/reports:
+    post:
+      operationId: reportMessage
+      summary: Report one incoming message in a participant conversation
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [messageId, reason]
+              properties:
+                messageId: {type: string, format: uuid}
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '201':
+          description: Private report receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageReport'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /admin/message-reports:
+    get:
+      operationId: listMessageReports
+      summary: List report identifiers for MFA-elevated operations assignment
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Report identifiers and assignment only
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageReportPage'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /admin/message-reports/{id}/assignment:
+    put:
+      operationId: assignMessageReport
+      summary: Assign a message report to an active support agent as MFA-elevated operations
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [assigneeId]
+              properties:
+                assigneeId: {type: string, format: uuid}
+      responses:
+        '204': {description: Assignment recorded and audited}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /admin/message-reports/{id}:
+    get:
+      operationId: getReportedMessage
+      summary: Read only the reported message as its assigned MFA-elevated support agent
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Audited single-message evidence without transcript access
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportedMessage'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /notifications:
+    get:
+      operationId: listNotifications
+      summary: List the verified user's private notifications
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: unread
+          in: query
+          description: If true, return only unread notifications.
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: Redacted event metadata, ordered by event time
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPage'}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
+  /notifications/{id}/read:
+    post:
+      operationId: readNotification
+      summary: Mark the actor's notification as read
+      security: [{session: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': {description: Read state recorded}
+        4XX: {$ref: '#/components/responses/Error'}
+        5XX: {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     session:
@@ -1337,6 +2611,202 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    OpenConversation:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [bookingId]
+          properties:
+            bookingId: {type: string, format: uuid}
+        - type: object
+          additionalProperties: false
+          required: [requestId, providerId]
+          properties:
+            requestId: {type: string, format: uuid}
+            providerId: {type: string, format: uuid}
+    Conversation:
+      type: object
+      additionalProperties: false
+      required: [id, providerId, counterpartyDisplayName, unreadCount, readOnly, blockedByMe]
+      properties:
+        id: {type: string, format: uuid}
+        bookingId: {type: string, format: uuid}
+        requestId: {type: string, format: uuid}
+        providerId: {type: string, format: uuid}
+        previousConversationId: {type: string, format: uuid}
+        counterpartyDisplayName: {type: string}
+        lastMessageAt: {type: string, format: date-time}
+        unreadCount: {type: integer, minimum: 0}
+        readOnly: {type: boolean}
+        blockedByMe: {type: boolean}
+    ConversationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Conversation'}
+        nextCursor: {type: [string, 'null']}
+    ChatMessage:
+      type: object
+      additionalProperties: false
+      required: [id, conversationId, senderDisplayName, senderId, body, createdAt, clientMessageId]
+      properties:
+        id: {type: string, format: uuid}
+        conversationId: {type: string, format: uuid}
+        senderDisplayName: {type: string}
+        senderId: {type: string, format: uuid}
+        body: {type: string, minLength: 1, maxLength: 2000}
+        createdAt: {type: string, format: date-time}
+        clientMessageId: {type: string, format: uuid}
+    MessagePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ChatMessage'}
+        nextCursor: {type: [string, 'null']}
+    SendMessage:
+      type: object
+      additionalProperties: false
+      required: [body, clientMessageId]
+      properties:
+        body: {type: string, minLength: 1, maxLength: 2000}
+        clientMessageId: {type: string, format: uuid}
+    ReadConversation:
+      type: object
+      additionalProperties: false
+      required: [lastReadMessageId]
+      properties:
+        lastReadMessageId: {type: string, format: uuid}
+    MessageReport:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+        assigneeId: {type: string, format: uuid}
+    MessageReportPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/MessageReport'}
+        nextCursor: {type: [string, 'null']}
+    ReportedMessage:
+      type: object
+      additionalProperties: false
+      required: [id, messageId, body, reason, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        messageId: {type: string, format: uuid}
+        body: {type: string, maxLength: 2000}
+        reason: {type: string, maxLength: 500}
+        createdAt: {type: string, format: date-time}
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, type, resourceType, resourceId, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        type: {type: string}
+        resourceType: {type: string, enum: [BOOKING, PROVIDER_BOOKING, REQUEST, PROVIDER_REQUEST, CONVERSATION, APPLICATION]}
+        resourceId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        readAt: {type: string, format: date-time}
+    Review:
+      type: object
+      required: [id, providerId, reviewerDisplayName, rating, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        providerId: {type: string, format: uuid}
+        reviewerDisplayName: {type: string}
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string}
+        createdAt: {type: string, format: date-time}
+    ReviewPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Review'}
+        nextCursor: {type: [string, 'null']}
+    AdminReview:
+      type: object
+      required: [id, providerId, reviewerDisplayName, rating, createdAt, visibility, version]
+      properties:
+        id: {type: string, format: uuid}
+        providerId: {type: string, format: uuid}
+        reviewerDisplayName: {type: string}
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string}
+        createdAt: {type: string, format: date-time}
+        visibility: {type: string, enum: [VISIBLE, HIDDEN]}
+        moderationReason: {type: string}
+        version: {type: integer, minimum: 0}
+    ReviewModeration:
+      type: object
+      required: [expectedVersion, reason]
+      properties:
+        expectedVersion: {type: integer, minimum: 0}
+        reason: {type: string, minLength: 1, maxLength: 500}
+    DisputeStatus:
+      type: string
+      enum: [OPEN, IN_REVIEW, RESOLVED]
+    DisputeInput:
+      type: object
+      required: [reason, details]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+        details: {type: string, minLength: 1, maxLength: 2000}
+    Dispute:
+      type: object
+      required: [id, bookingId, reason, details, status, createdAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        bookingId: {type: string, format: uuid}
+        reason: {type: string}
+        details: {type: string}
+        status: {$ref: '#/components/schemas/DisputeStatus'}
+        createdAt: {type: string, format: date-time}
+        resolution: {type: string}
+        version: {type: integer, minimum: 0}
+    DisputePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Dispute'}
+        nextCursor: {type: [string, 'null']}
+    CashRecord:
+      type: object
+      additionalProperties: false
+      required: [bookingId, status, expectedCentavos, currency, version]
+      properties:
+        bookingId: {type: string, format: uuid}
+        status: {type: string, enum: [CASH_DUE, CASH_REPORTED, CASH_CONFIRMED, CASH_DISPUTED, CASH_VOID]}
+        expectedCentavos: {type: integer, minimum: 1}
+        currency: {type: string, const: PHP}
+        version: {type: integer, minimum: 0}
+        reportedCentavos: {type: integer, minimum: 1}
+        reportedAt: {type: string, format: date-time}
+        confirmedAt: {type: string, format: date-time}
+    NotificationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Notification'}
+        nextCursor: {type: [string, 'null']}
     Actor:
       type: object
       additionalProperties: false
@@ -1377,6 +2847,7 @@ components:
               - ADMIN_OPS
               - ADMIN_SUPPORT
               - ADMIN_AUDITOR
+              - ADMIN_PRIVACY
         emailVerified:
           type: boolean
         version:
@@ -1529,6 +3000,40 @@ components:
           maxLength: 2000
       example:
         kind: DEACTIVATION
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [id, occurredAt, action, targetType]
+      properties:
+        id: {type: string, format: uuid}
+        occurredAt: {type: string, format: date-time}
+        action: {type: string}
+        targetType: {type: string}
+    PrivacyCase:
+      type: object
+      additionalProperties: false
+      required: [id, kind, status, createdAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [ACCESS, CORRECTION, DELETION, DEACTIVATION]}
+        status: {type: string, enum: [OPEN, IN_REVIEW, RESOLVED]}
+        createdAt: {type: string, format: date-time}
+        version: {type: integer, minimum: 0}
+    PrivacyCaseDetail:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request: {$ref: '#/components/schemas/PrivacyCase'}
+        description: {type: string, maxLength: 2000}
+    PrivacyResolution:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, outcome, reason]
+      properties:
+        expectedVersion: {type: integer, minimum: 0}
+        outcome: {type: string, enum: [HANDOFF, PRESERVED, DEACTIVATED, REFUSED]}
+        reason: {type: string, minLength: 1, maxLength: 500}
     PrivacyRequest:
       type: object
       additionalProperties: false
@@ -2743,6 +4248,9 @@ components:
             - EMAIL_NOT_VERIFIED
             - CSRF_INVALID
             - NOT_FOUND
+            - SLOT_UNAVAILABLE
+            - REQUEST_ALREADY_BOOKED
+            - QUOTE_EXPIRED
             - STALE_VERSION
             - INVALID_TRANSITION
             - IDEMPOTENCY_CONFLICT
@@ -2750,6 +4258,8 @@ components:
             - UNSUPPORTED_MEDIA
             - RATE_LIMITED
             - DEPENDENCY_UNAVAILABLE
+            - CASH_RECORD_PENDING
+            - CASH_AMOUNT_MISMATCH
             - INTERNAL_SERVER_ERROR
         detail:
           type: string
@@ -2762,3 +4272,705 @@ components:
         requestId:
           type: string
           format: uuid
+    LocalInterval:
+      type: object
+      additionalProperties: false
+      required:
+        - startLocal
+        - endLocal
+      properties:
+        startLocal:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+        endLocal:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+    WeeklyInterval:
+      type: object
+      additionalProperties: false
+      required:
+        - dayOfWeek
+        - startLocal
+        - endLocal
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 1
+          maximum: 7
+        startLocal:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+        endLocal:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+    DateOverride:
+      type: object
+      additionalProperties: false
+      required:
+        - localDate
+        - closed
+        - intervals
+      properties:
+        localDate:
+          type: string
+          format: date
+        closed:
+          type: boolean
+        intervals:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalInterval'
+    Schedule:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - weekly
+        - overrides
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        weekly:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyInterval'
+        overrides:
+          type: array
+          items:
+            $ref: '#/components/schemas/DateOverride'
+    EditSchedule:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedVersion
+        - weekly
+        - overrides
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        weekly:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyInterval'
+        overrides:
+          type: array
+          items:
+            $ref: '#/components/schemas/DateOverride'
+    Slot:
+      type: object
+      additionalProperties: false
+      required:
+        - startAt
+        - endAt
+      properties:
+        startAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        endAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+    Slots:
+      type: object
+      additionalProperties: false
+      required:
+        - timeZone
+        - items
+      properties:
+        timeZone:
+          type: string
+          enum:
+            - Asia/Manila
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+    BookingSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - initiatedVia
+        - providerId
+        - providerName
+        - customerDisplayName
+        - categoryId
+        - serviceTitle
+        - priceCentavos
+        - currency
+        - areaId
+        - startAt
+        - endAt
+        - holdFlag
+        - version
+        - allowedActions
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - CONFIRMED
+            - DECLINED
+            - CANCELLED
+            - EXPIRED
+            - IN_PROGRESS
+            - COMPLETION_REQUESTED
+            - COMPLETED
+        initiatedVia:
+          type: string
+          enum:
+            - DIRECT
+            - QUOTE
+        providerId:
+          type: string
+          format: uuid
+        providerName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        customerDisplayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        categoryId:
+          type: string
+          format: uuid
+        offeringId:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        quoteId:
+          type: string
+          format: uuid
+        serviceTitle:
+          type: string
+          minLength: 1
+          maxLength: 100
+        priceCentavos:
+          type: integer
+          minimum: 1
+          maximum: 10000000
+        currency:
+          type: string
+          enum:
+            - PHP
+        areaId:
+          type: string
+          format: uuid
+        startAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        endAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        expiresAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        holdFlag:
+          type: boolean
+        version:
+          type: integer
+          minimum: 0
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum:
+              - ACCEPT
+              - DECLINE
+              - CANCEL
+              - START
+              - REQUEST_COMPLETION
+              - CONFIRM_COMPLETION
+              - REVIEW
+    BookingPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingSummary'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    BookingHistory:
+      type: object
+      additionalProperties: false
+      required:
+        - toStatus
+        - occurredAt
+      properties:
+        fromStatus:
+          type: string
+          enum:
+            - PENDING
+            - CONFIRMED
+            - DECLINED
+            - CANCELLED
+            - EXPIRED
+            - IN_PROGRESS
+            - COMPLETION_REQUESTED
+            - COMPLETED
+        toStatus:
+          type: string
+          enum:
+            - PENDING
+            - CONFIRMED
+            - DECLINED
+            - CANCELLED
+            - EXPIRED
+            - IN_PROGRESS
+            - COMPLETION_REQUESTED
+            - COMPLETED
+        occurredAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    Booking:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - initiatedVia
+        - providerId
+        - providerName
+        - customerDisplayName
+        - categoryId
+        - serviceTitle
+        - priceCentavos
+        - currency
+        - areaId
+        - startAt
+        - endAt
+        - holdFlag
+        - version
+        - allowedActions
+        - scope
+        - history
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - CONFIRMED
+            - DECLINED
+            - CANCELLED
+            - EXPIRED
+            - IN_PROGRESS
+            - COMPLETION_REQUESTED
+            - COMPLETED
+        initiatedVia:
+          type: string
+          enum:
+            - DIRECT
+            - QUOTE
+        providerId:
+          type: string
+          format: uuid
+        providerName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        customerDisplayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        categoryId:
+          type: string
+          format: uuid
+        offeringId:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        quoteId:
+          type: string
+          format: uuid
+        serviceTitle:
+          type: string
+          minLength: 1
+          maxLength: 100
+        priceCentavos:
+          type: integer
+          minimum: 1
+          maximum: 10000000
+        currency:
+          type: string
+          enum:
+            - PHP
+        areaId:
+          type: string
+          format: uuid
+        startAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        endAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        expiresAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        holdFlag:
+          type: boolean
+        version:
+          type: integer
+          minimum: 0
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum:
+              - ACCEPT
+              - DECLINE
+              - CANCEL
+              - START
+              - REQUEST_COMPLETION
+              - CONFIRM_COMPLETION
+              - REVIEW
+        scope:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        address:
+          $ref: '#/components/schemas/Address'
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingHistory'
+    NewBooking:
+      type: object
+      additionalProperties: false
+      required:
+        - offeringId
+        - addressId
+        - startAt
+        - offerVersion
+      properties:
+        offeringId:
+          type: string
+          format: uuid
+        addressId:
+          type: string
+          format: uuid
+        startAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        notes:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        offerVersion:
+          type: integer
+          minimum: 0
+    BookingVersion:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedVersion
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+    BookingCompletionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedVersion
+        - note
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+    ReasonCommand:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedVersion
+        - reason
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    NewJobRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - categoryId
+        - description
+        - windowStart
+        - windowEnd
+        - addressId
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        windowStart:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        windowEnd:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        addressId:
+          type: string
+          format: uuid
+    JobRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - categoryId
+        - description
+        - windowStart
+        - windowEnd
+        - areaId
+        - status
+        - expiresAt
+        - createdAt
+        - version
+        - allowedActions
+      properties:
+        id:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        windowStart:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        windowEnd:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        areaId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - OPEN
+            - BOOKED
+            - CLOSED
+            - EXPIRED
+        expiresAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        createdAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        version:
+          type: integer
+          minimum: 0
+        quoteCount:
+          type: integer
+          minimum: 0
+        acceptedQuoteId:
+          type: string
+          format: uuid
+        address:
+          $ref: '#/components/schemas/Address'
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum:
+              - CLOSE
+              - SUBMIT_QUOTE
+    JobRequestPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobRequest'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    NewQuote:
+      type: object
+      additionalProperties: false
+      required:
+        - offeringId
+        - amountCentavos
+        - scope
+        - startAt
+        - endAt
+      properties:
+        offeringId:
+          type: string
+          format: uuid
+        amountCentavos:
+          type: integer
+          minimum: 1
+          maximum: 10000000
+        scope:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        startAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        endAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+    Quote:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - requestId
+        - provider
+        - offeringId
+        - amountCentavos
+        - scope
+        - startAt
+        - endAt
+        - currency
+        - status
+        - expiresAt
+        - version
+        - allowedActions
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        provider:
+          $ref: '#/components/schemas/CatalogProviderSummary'
+        offeringId:
+          type: string
+          format: uuid
+        amountCentavos:
+          type: integer
+          minimum: 1
+          maximum: 10000000
+        scope:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        startAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        endAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        currency:
+          type: string
+          enum:
+            - PHP
+        status:
+          type: string
+          enum:
+            - SUBMITTED
+            - WITHDRAWN
+            - REJECTED
+            - ACCEPTED
+            - EXPIRED
+        expiresAt:
+          type: string
+          format: date-time
+          description: UTC instant ending in Z
+        version:
+          type: integer
+          minimum: 0
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum:
+              - ACCEPT
+              - WITHDRAW
+    QuotePage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Quote'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    AcceptQuote:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedVersion
+        - requestVersion
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        requestVersion:
+          type: integer
+          minimum: 0

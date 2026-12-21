@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Icon } from "../ui/icon";
 
 export function Brand() {
@@ -17,7 +18,7 @@ export function Masthead({ children }: { children?: ReactNode }) {
   return (
     <header className="masthead">
       <SkipLink />
-      <div className="wrap bar"><Brand />{children}</div>
+      <div className="wrap bar"><Link prefetch={false} href="/" className="home-link" aria-label="GawaMo home"><Brand /></Link>{children}</div>
     </header>
   );
 }

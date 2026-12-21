@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.*;
 import org.springframework.stereotype.Service;
 import com.omnexa.gawamo.shared.*;
 import com.omnexa.gawamo.providers.api.ProviderCatalog;
+import com.omnexa.gawamo.providers.api.ProviderRatings;
 import com.omnexa.gawamo.shared.web.*;
 import static com.omnexa.gawamo.shared.web.Failure.*;
 
@@ -22,11 +23,13 @@ class Profiles implements ProviderCatalog {
     private final JdbcTemplate db;
     private final AreaLookup areas;
     private final PrivateAssets assets;
+    private final ProviderRatings ratings;
 
-    Profiles(JdbcTemplate db,AreaLookup areas,PrivateAssets assets) {
+    Profiles(JdbcTemplate db,AreaLookup areas,PrivateAssets assets,ProviderRatings ratings) {
         this.db=db;
         this.areas=areas;
         this.assets=assets;
+        this.ratings=ratings;
     }
 
     Profile own(UUID user,boolean lock) {
@@ -47,9 +50,10 @@ class Profiles implements ProviderCatalog {
 
     OwnerProvider view(Profile p) {
         var ids=areaIds(p.id());
+        var rating=ratings.visible(p.id());
         return new OwnerProvider(p.id(),p.publicName(),p.slug(),p.bio(),ids,
                 p.image()==null?null:"/api/v1/assets/"+p.image(),
-                p.imageConsent(),"APPROVED".equals(p.status()) && validApproval(p.id()),0,null,p.status(),p.version());
+                p.imageConsent(),"APPROVED".equals(p.status()) && validApproval(p.id()),rating.count(),rating.average(),p.status(),p.version());
     }
 
     private List<UUID> areaIds(UUID id) {
@@ -62,6 +66,11 @@ class Profiles implements ProviderCatalog {
         boolean eligible=db.queryForObject("SELECT EXISTS(SELECT FROM " + PUBLIC_PROFILES + " WHERE id=?)",
                 Boolean.class,profile.id());
         return new Owner(profile.id(),profile.publicName(),areaIds(profile.id()),eligible);
+    }
+
+    @Override
+    public UUID account(UUID provider, boolean lock) {
+        return find(provider,lock).user();
     }
 
     boolean validApproval(UUID id) {

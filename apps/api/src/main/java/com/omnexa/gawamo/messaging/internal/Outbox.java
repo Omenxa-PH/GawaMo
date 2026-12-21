@@ -16,6 +16,11 @@ class Outbox implements Publication {
         String key = switch (type) {
             case "VERIFY_EMAIL","RESET_PASSWORD" -> "tokenId";
             case "ProviderApplicationSubmitted","ProviderDecisionRecorded" -> "applicationId";
+                case "BookingRequested","BookingConfirmed","BookingDeclined","BookingCancelled","BookingExpired",
+                    "BookingStarted","BookingCompletionRequested","BookingCompleted" -> "bookingId";
+            case "QuoteSubmitted","QuoteAccepted","QuoteWithdrawn","QuoteExpired","QuoteRejected" -> "quoteId";
+            case "JobRequestOpened","JobRequestClosed","JobRequestExpired" -> "requestId";
+            case "MessageSent" -> "messageId";
             default -> throw new IllegalArgumentException("Unsupported event");
         };
         db.update("""

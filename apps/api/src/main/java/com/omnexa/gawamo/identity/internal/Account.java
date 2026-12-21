@@ -1,7 +1,7 @@
 package com.omnexa.gawamo.identity.internal;
 
 import java.util.*;
-import com.fasterxml.jackson.annotation.JsonInclude;
+import com.omnexa.gawamo.identity.api.ServiceAddresses;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.*;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,12 +13,11 @@ import static com.omnexa.gawamo.shared.web.Failure.*;
 
 @RestController
 @RequestMapping("/api/v1/me")
-class Account {
+class Account implements ServiceAddresses {
     record ChangeName(String displayName, Long expectedVersion) {}
     record NewAddress(UUID areaId, String label, String line1, String line2, String postalCode) {}
     record EditAddress(UUID areaId, String label, String line1, String line2, String postalCode, Long expectedVersion) {}
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Address(UUID id,UUID areaId,String label,String line1,String line2,String postalCode,long version) {}
+
     record Privacy(String kind,String description) {}
     record Receipt(UUID id,String status) {}
 
@@ -69,6 +68,16 @@ class Account {
                 INSERT INTO identity.addresses(user_id,area_id,label,line1,line2,postal_code) VALUES(?,?,?,?,?,?) RETURNING *
                 """,ADDRESS,user,body.areaId(),text(body.label(),80),text(body.line1(),200),
                 optional(body.line2(),200),optional(body.postalCode(),16));
+    }
+
+    @Override
+    public Address snapshot(UUID customer, UUID addressId) {
+        check(addressId!=null);
+        sessions.lockActiveForWork(customer);
+        Address address=db.query("SELECT * FROM identity.addresses WHERE user_id=? AND id=? FOR SHARE",
+                ADDRESS,customer,addressId).stream().findFirst().orElseThrow(Failure::missing);
+        areas.requireActive(address.areaId());
+        return address;
     }
 
     private UUID owner(UUID id,Long expected) {

@@ -1,43 +1,59 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Empty } from "../src/components/ui/controls";
+import { Icon } from "../src/components/ui/icon";
 import { catalog, activeAreas, serviceHref } from "../src/features/catalog/public-data";
-import { CatalogError, CatalogHeader, SearchFields, ServiceList } from "../src/features/catalog/public-ui";
+import { CatalogHeader } from "../src/features/catalog/catalog-header";
+import { CatalogError, CatalogFooter, ServiceList } from "../src/features/catalog/public-ui";
+import { ServiceSearch } from "../src/features/catalog/service-search";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ priceMode?: string }> }) {
+  const { priceMode } = await searchParams;
+  const mode = priceMode === "FIXED" || priceMode === "QUOTE" ? priceMode : "";
   const [areas, categories, offerings] = await Promise.allSettled([
-    activeAreas(), catalog("/categories"), catalog("/offerings", { limit: "6" }),
+    activeAreas(), catalog("/categories"), catalog("/offerings", { limit: "6", ...(mode ? { priceMode: mode } : {}) }),
   ]);
-  const ready = areas.status === "fulfilled" && categories.status === "fulfilled" && offerings.status === "fulfilled";
+  const areaList = areas.status === "fulfilled" ? areas.value : [];
+  const categoryList = categories.status === "fulfilled" ? categories.value.items : [];
+  const services = offerings.status === "fulfilled" ? offerings.value.items : [];
   return <>
     <CatalogHeader />
     <main id="content" tabIndex={-1}>
-      <div className="wrap hero catalog-hero">
-        <div className="intro">
+      <div className="catalog-hero">
+        <Image className="discovery-photo" src="/sweeping.webp" alt="" width={1200} height={900} unoptimized preload />
+        <div className="wrap discovery">
           <h1>Home services in Cabuyao</h1>
-          {areas.status === "fulfilled" ? <SearchFields areas={areas.value} /> : <Link className="button" prefetch={false} href="/services">Find services</Link>}
+          <ServiceSearch areas={areaList} categories={categoryList} services={services.map(({ id, title, areaIds }) => ({ id, title, areaIds }))} />
         </div>
-        <Image className="hero-photo" src="/sweeping.webp" alt="Sweeping a wooden floor with a brush and dustpan"
-          width={1200} height={900} unoptimized preload />
       </div>
-      <div className="wrap frame stack catalog-main">
-        {!ready ? <CatalogError href="/" /> : <>
-          <section className="stack">
-            <h2>Service categories</h2>
-            {categories.value.items.length ? <ul className="catalog-categories">
-              {categories.value.items.map(category => <li key={category.id}>
-                <a className="panel" href={serviceHref({ categoryId: category.id })}>{category.label}</a>
-              </li>)}
-            </ul> : <Empty title="No active categories yet"><Link prefetch={false} href="/services">Browse the catalog</Link></Empty>}
-          </section>
-          <section className="stack">
-            <h2>Latest services</h2>
-            <ServiceList items={offerings.value.items} areas={areas.value} empty={<p>Check again when providers have published services.</p>} />
-          </section>
-        </>}
-      </div>
+      {categoryList.length > 0 && <div className="category-band">
+        <nav className="wrap catalog-categories" aria-label="Service categories">
+          <Link prefetch={false} href="/services"><Icon name="list" />All services</Link>
+          {categoryList.map(category => <Link prefetch={false} key={category.id} href={serviceHref({ categoryId: category.id })}>
+            {category.label}<Icon name="arrow" />
+          </Link>)}
+        </nav>
+      </div>}
+      <section className="wrap frame stack catalog-main" id="latest">
+        <div className="row discovery-heading">
+          <h2>Latest services</h2>
+          <nav aria-label="Pricing" className="mode-picker">
+            {[["", "All"], ["FIXED", "Fixed price"], ["QUOTE", "By quote"]].map(([value, name]) =>
+              <Link key={value} prefetch={false} href={value ? `/?priceMode=${value}#latest` : "/#latest"}
+                scroll={false} aria-current={value === mode ? "page" : undefined}>{name}</Link>)}
+          </nav>
+        </div>
+        {(areas.status === "rejected" || categories.status === "rejected") && <CatalogError href="/">Some search options are unavailable.</CatalogError>}
+        {categories.status === "fulfilled" && !categoryList.length && <p>No active categories yet.</p>}
+        {offerings.status === "fulfilled" ? <ServiceList items={services} areas={areaList} empty={<>
+          <p>{mode ? "No matching services are published yet." : "There are no published services in Cabuyao yet."}</p>
+          <Link href={mode ? "/#latest" : "/help"} prefetch={false}>{mode ? "Show all prices" : "Booking help"}</Link>
+        </>} /> : <CatalogError href="/" />}
+        {offerings.status === "fulfilled" && offerings.value.nextCursor && <Link className="browse-more" prefetch={false}
+          href={serviceHref(mode ? { priceMode: mode } : {})}>Browse all services <Icon name="arrow" /></Link>}
+      </section>
     </main>
+    <CatalogFooter />
   </>;
 }

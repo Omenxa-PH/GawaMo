@@ -12,6 +12,7 @@ import axe from "axe-core";
 
 // Only the local API runner and private local mailbox are used. Never accept an external URL.
 const origin = "http://127.0.0.1:3173";
+const probePort = Number(process.env.MANAGEMENT_SERVER_PORT || 8081);
 const mailbox = join(process.env.GAWAMO_LOCAL_DIR || join(homedir(), ".gawamo-local"), "mail");
 const email = randomUUID() + "@example.test";
 const password = randomUUID();
@@ -64,7 +65,7 @@ try {
   services.push(api, web);
   for (let i = 0; i < 100; i++) {
     if (services.some(s => s.exitCode !== null)) throw new Error("Local service exited");
-    if ((await fetch("http://127.0.0.1:8081/actuator/health/readiness").catch(() => null))?.ok) break;
+    if ((await fetch(`http://127.0.0.1:${probePort}/actuator/health/readiness`).catch(() => null))?.ok) break;
     await delay(300);
   }
   assert.ok(services.every(s => s.exitCode === null));
@@ -80,7 +81,7 @@ try {
   await fill("Password", password);
   await page.getByRole("checkbox").check();
   await button("Create account");
-  await page.getByText(/If this email is eligible/).waitFor();
+  await page.getByText(/If this email is eligible, .*local test mailbox.*\.eml/).waitFor();
   await openMail("/verify-email");
   await button("Verify email");
   await page.getByText(/Your email is verified/).waitFor();
@@ -90,6 +91,9 @@ try {
   await button("Log in");
   await page.getByText(/Verified email/).waitFor();
   await check("account");
+  await page.getByText("Personal details", { exact: true }).click();
+  assert.equal(await page.getByLabel("Name", { exact: true }).inputValue(), "Local sample");
+  await page.getByText("Personal details", { exact: true }).click();
   for (const route of ["/account", "/account/addresses", "/provider/apply", "/admin/verifications"]) {
     const shell = await page.request.get(origin + route);
     assert.equal(shell.status(), 200);
@@ -101,15 +105,19 @@ try {
   const me = await page.request.get(origin + "/api/v1/me");
   assert.match(me.headers()["cache-control"] || "", /no-store/);
   assert.equal(await page.getByRole("link", { name: "Verification" }).count(), 0);
+  await page.getByText("Privacy requests", { exact: true }).click();
   await page.getByLabel("What do you need?").selectOption("DEACTIVATION");
   await button("Send request");
   await page.getByText("Request submitted for review.").waitFor();
+  await button("Menu");
+  await page.getByRole("dialog", { name: "More options" }).waitFor();
   await link("Addresses");
   await fill("Address label", "Sample address");
   await fill("House number and street", "Synthetic test street");
   await button("Save address");
   await page.getByText("Sample address").waitFor();
   await check("addresses");
+  await button("Menu");
   await link("Apply");
   await fill("Provider name", "Synthetic test profile");
   await fill("About your services", "Test only. No services offered.");
@@ -139,7 +147,7 @@ try {
   await page.goto(origin + "/forgot-password");
   await fill("Email", email);
   await button("Send reset link");
-  await page.getByText(/If this email is eligible/).waitFor();
+  await page.getByText(/If this email is eligible, .*local test mailbox.*\.eml/).waitFor();
   await openMail("/reset-password");
   await fill("New password", randomUUID());
   await button("Save new password");

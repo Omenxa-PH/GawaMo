@@ -1,6 +1,6 @@
 # GawaMo
 
-GawaMo is a mobile-first home-services marketplace for Cabuyao, Laguna. The public catalog starts empty. Local Operations staff can activate synthetic categories and eligible test providers can publish synthetic offers. Real publication and bookings remain closed. See the [local identity guide](docs/P03-identity.md), [catalog decisions](docs/02-decisions.md#p04-catalog-decisions) and [gate results](tracking/STATUS.md#p04-catalog-handoff).
+GawaMo is a mobile-first home-services marketplace for Cabuyao, Laguna. The public catalog starts empty. Local Operations staff can activate synthetic categories and eligible test providers can publish synthetic offers. Local tests cover direct and quoted bookings through confirmation and cancellation. Real publication and bookings remain closed. See the [local identity guide](docs/P03-identity.md), [booking decisions](docs/02-decisions.md#p05-booking-decisions) and [gate results](tracking/STATUS.md#p05-booking-handoff).
 
 ## First run
 
@@ -45,7 +45,45 @@ Start the database with `pnpm db:up` and the private upload services with `pnpm 
 
 ### Try the local catalog
 
+For a populated, disposable preview, complete the pinned install and image builds above, then run `pnpm preview:catalog` from the repository root with Docker running. Open [the demo catalog](http://127.0.0.1:3199/services) in a private browser window once Next is ready. It uses the actual API with six fictional Cabuyao providers, 12 fixed-price services and six quote-based projects. The data lives in isolated test containers, never in your normal local database. No sample reviews, real providers or login credentials are supplied.
+
+Each service has a different illustrative photo, not a provider portfolio or endorsement. The preview uploads [local test images](apps/api/src/test/resources/catalog) through the provider workflow with scanning and explicit consent. Only sanitized copies appear on cards, in Quick view and on detail pages. No photo site is contacted at runtime.
+
+<details>
+<summary>Preview photo sources</summary>
+
+960 x 540 JPEG crops for the fictional listings only. [Pexels License](https://www.pexels.com/license/) and [terms](https://www.pexels.com/terms-of-service/) (2026-10-20) checked 2026-12-21: adaptation and use in the catalog are permitted; no standalone redistribution or implied endorsement. Links identify the original photos by ID.
+
+| Category | Photos in fixture order |
+|---|---|
+| Home cleaning | [Bathroom](https://www.pexels.com/photo/8143708/), [move-out](https://www.pexels.com/photo/3284980/), [cleaning](https://www.pexels.com/photo/7513103/) |
+| Furniture assembly | [Desk](https://www.pexels.com/photo/1957478/), [bookshelf](https://www.pexels.com/photo/1907785/), [bedroom](https://www.pexels.com/photo/6782479/) |
+| Garden care | [Repotting](https://www.pexels.com/photo/37397037/), [backyard](https://www.pexels.com/photo/38567604/), [garden](https://www.pexels.com/photo/130154/) |
+| Laundry care | [Uniform](https://www.pexels.com/photo/28576616/), [linen](https://www.pexels.com/photo/11733651/), [folding](https://www.pexels.com/photo/4049148/) |
+| Upholstery care | [Chairs](https://www.pexels.com/photo/6969827/), [mattress](https://www.pexels.com/photo/6489100/), [sofa](https://www.pexels.com/photo/10658139/) |
+| Home organizing | [Pantry](https://www.pexels.com/photo/4112620/), [unpacking](https://www.pexels.com/photo/7203775/), [wardrobe](https://www.pexels.com/photo/6601769/) |
+
+</details>
+
+Use this preview for browsing, not account registration or email testing. Keep its terminal open; Ctrl+C stops the preview. Restart the command for fresh data or to pick up web edits. Stop it before running a Maven clean, which removes the temporary web copy. To check the fixture without starting a web server, run `apps/api/mvnw -f apps/api/pom.xml -ntp '-Dit.test=IdentityIT#sampleCatalog' -Dcatalog.preview=verify verify`.
+
 Use the [staff enrollment and review walkthrough](docs/P03-identity.md#supervised-staff-check) with separate synthetic staff identities. In Categories, Operations can create and activate a synthetic category for the local test. Use a category without a credential rule to test publication. Use the approved provider’s Offerings page to create fixed or quote drafts, publish, edit or unpublish. To exercise public images, attach a synthetic JPEG or PNG and consent to serving the sanitized copy. Use a separate browser session to open Services and filter by the active area, category and price mode.
+
+### Try local booking
+
+Use only synthetic accounts and addresses. On an approved test provider, open Schedule, set Manila hours and save. Date exceptions replace an entire day. In a different customer's session, add an address in the service area and choose a time on a fixed service. The provider must accept the pending request in Job queue before it reserves time. For a custom job, post a request, submit a quote from an eligible provider, then compare and explicitly accept a quote as the customer. Either participant can cancel an unheld confirmation with a reason before work begins. Work start, completion, cash reporting and reviews are not enabled.
+
+On a confirmed booking, both participants can see the agreed cash amount and “Pay provider directly.” Use **Retry cash record** if the record is pending. Cancelling a previously confirmed booking voids the record; a booking cancelled before confirmation has no cash record. GawaMo does not collect the payment.
+
+For a repeatable test without local staff enrollment, install the pinned Playwright Chromium shell as below, build the images and web app, then stop foreground API and web processes. Run `pnpm api:verify -Dbooking.browser.port=8080` with ports 8080 and 3175 free. This uses isolated Testcontainers data only. Set `BOOKING_OUTPUT` to a private absolute directory for synthetic screenshots. See [P05 testing](docs/11-testing.md#p05-verification-scope).
+
+### Try local communication
+
+Open **Messages** from a pending or confirmed booking, or from a submitted quote on an open request. Use the other participant's account to see the message and notification. **Notifications** links to the correct customer or provider view. Local notification mail capture is limited to booking confirmation/cancellation and provider decisions; the application sends no real email.
+
+The opt-in booking browser check also covers post-commit message retry and provider notice links. To leave another API running, use an unused port (for example 18080), set `APP_INTERNAL_API_URL=http://127.0.0.1:18080` for both `pnpm build` and `pnpm api:verify -Dbooking.browser.port=18080`, and leave port 3175 free. The scenario uses isolated test data. See [P06 verification](docs/11-testing.md#p06-verification-scope) and [notification recovery](docs/12-deployment.md#p06-notification-recovery).
+
+The P08 portion completes an accepted quote and exercises both dispute paths with a synthetic MFA-elevated support account. To leave an existing web server running, add `-Dbooking.browser.web.port=3196` to the verification command (or choose another unused loopback port). See the [P08 results](tracking/STATUS.md#p08-cash-and-disputes).
 
 ## Design preview
 
@@ -73,6 +111,7 @@ Set `DESIGN_PREVIEW_PORT` if 4172 is in use. Set `DESIGN_OUTPUT` to an absolute 
 | `pnpm --filter @gawamo/web test:identity` | Packaged browser journey and accessibility checks after Playwright installation, builds, DB and upload service startup |
 | `pnpm api:test` | Startup configuration, clock and ArchUnit module boundaries |
 | `pnpm api:verify` | Clean build, unit tests and Testcontainers integration tests including Flyway, privileges, GiST, probes and request IDs |
+| `pnpm api:verify -Dbooking.browser.port=8080` | Full verification plus the [booking browser journey](apps/web/tests/booking.mjs) after `pnpm build` |
 | `pnpm contract:lint` | Lint [OpenAPI](contracts/openapi.yaml) with Redocly |
 | `pnpm contract:generate` | Regenerate [client declarations](packages/api-client/index.d.ts) |
 | `pnpm contract:check` | Lint, reject stale declarations, test an in-memory operation and check for internal probe paths |
@@ -84,7 +123,7 @@ Set `DESIGN_PREVIEW_PORT` if 4172 is in use. Set `DESIGN_OUTPUT` to an absolute 
 
 Test reports are under `apps/api/target/surefire-reports` and `apps/api/target/failsafe-reports`. [CI](.github/workflows/foundation.yml) runs the foundation checks on pull requests and pushes to main.
 
-For each new public operation, update the specification, regenerate the client and check both changes together. P04 defines 52 operations under `/api/v1`. The service management port stays private. The web workspace uses TypeScript 6.0.3. Only the generator workspace uses 5.9.3 to satisfy its peer dependency.
+For each new public operation, update the specification, regenerate the client and check both changes together. P06 defines 82 operations under `/api/v1` in OpenAPI 0.5.0. The service management port stays private. The web workspace uses TypeScript 6.0.3. Only the generator workspace uses 5.9.3 to satisfy its peer dependency.
 
 ## Repository map
 
